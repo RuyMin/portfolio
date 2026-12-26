@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { findPrivate } from './private.ts';
+import { hasSecretWord } from './private.ts';
 import { SUMMARY_MAX } from './story.ts';
 
 type Found = { name: string; summary: string; /** 마지막 작업일. 2026-12-26 */ pushed: string };
@@ -49,9 +49,9 @@ export async function fetchRepos(owner: string, get: typeof fetch = fetch): Prom
   }
 }
 
-/** 가릴 것이 든 저장소는 적지도 보여주지도 않는다. */
-export const withoutPrivate = (found: Found[], words: string[]) =>
-  found.filter(({ name, summary }) => !findPrivate(`${name}\n${summary}`, words).length);
+/** 가릴 이름이 든 저장소는 적지도 보여주지도 않는다. */
+export const withoutSecret = (found: Found[], words: string[]) =>
+  found.filter(({ name, summary }) => !hasSecretWord(`${name}\n${summary}`, words));
 
 /** 새로 적어 둘 내용. 적을 필요가 없으면 undefined. */
 export function nextSaved(saved: Saved, found: Found[], today: string): Saved | undefined {

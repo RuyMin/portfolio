@@ -16,5 +16,5 @@ npm ci --ignore-scripts
 npm start            # 만들고 열어 보기
 npm test             # 작은 시험
 npm run test:screen  # Edge로 화면 시험
-npm run guard        # 올리기 전 개인정보 검사. "사람이 볼 것"은 읽고 정한다
+npm run guard        # 올리기 전 개인정보 검사. "한 번 볼 것"은 막지 않으니 읽고 정한다
 ```
