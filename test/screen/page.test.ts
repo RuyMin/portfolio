@@ -5,7 +5,7 @@ import { after, before, describe, test } from 'node:test';
 import { chromium, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
 import { build } from '../../build/build.ts';
 import { serve } from '../../build/serve.ts';
-import { eightProjects, repo, savedFile, tempFolder, WORDS } from '../helpers.ts';
+import { repo, savedFile, tempFolder, WORDS } from '../helpers.ts';
 
 const PHONE = { width: 375, height: 812 };
 const PC = { width: 1280, height: 800 };
@@ -21,11 +21,10 @@ let many: { server: Server; url: string };
 before(async () => {
   temp = await tempFolder();
   const [one, some, two] = ['normal', 'few', 'many'].map((name) => join(temp.dir, name)) as [string, string, string];
-  const projects = await eightProjects(temp.dir);
-  await build(WORDS, { projects, dist: one, saved: await savedFile(temp.dir, []) });
-  await build(WORDS, { projects, dist: some, saved: await savedFile(temp.dir, ['a', 'b', 'c', 'd'].map((name) => repo(name))) });
+  await build(WORDS, { dist: one, saved: await savedFile(temp.dir, []) });
+  await build(WORDS, { dist: some, saved: await savedFile(temp.dir, ['a', 'b', 'c', 'd'].map((name) => repo(name))) });
   const repos = [repo(LONG_NAME), ...Array.from({ length: 21 }, (_, i) => repo(`new-${i}`))];
-  await build(WORDS, { projects, dist: two, saved: await savedFile(temp.dir, repos) });
+  await build(WORDS, { dist: two, saved: await savedFile(temp.dir, repos) });
   [normal, few, many, browser] = await Promise.all([serve(one), serve(some), serve(two), chromium.launch({ channel: 'msedge' })]);
 });
 after(async () => {
@@ -192,28 +191,6 @@ describe('화면', { concurrency: 4 }, () => {
     });
   });
 
-  test('느린 인터넷에서 주소로 바로 들어와도 그 프로젝트의 맨 위에서 멈춘다', async () => {
-    const context = await browser.newContext({ viewport: PHONE });
-    const page = await context.newPage();
-    await page.route('**/*.woff2', async (route) => {
-      await new Promise((done) => setTimeout(done, 600));
-      await route.continue();
-    });
-    await page.goto(`${normal.url}#parts-design`);
-    await page.evaluate(() => document.fonts.ready);
-    await page.waitForTimeout(500);
-    const top = await page.locator('#parts-design').evaluate((scene) => scene.getBoundingClientRect().top);
-    assert.ok(Math.abs(top) < 2, String(top));
-
-    // 스크롤 막대를 끌면 다른 신호 없이 자리만 바뀐다. 되돌려 놓지 않는다.
-    await page.waitForTimeout(1000);
-    await page.evaluate(() => scrollBy({ top: 500, behavior: 'instant' }));
-    await page.waitForTimeout(300);
-    const moved = await page.locator('#parts-design').evaluate((scene) => scene.getBoundingClientRect().top);
-    assert.ok(Math.abs(moved + 500) < 2, String(moved));
-    await context.close();
-  });
-
   test('눕힌 휴대폰에서도 점 12개가 화면 안에 있다', async () => {
     await open(few.url, { viewport: { width: 812, height: 375 } }, async (page) => {
       const box = (await page.locator('.dots').boundingBox())!;
@@ -221,7 +198,7 @@ describe('화면', { concurrency: 4 }, () => {
     });
   });
 
-  test('A7 A13 30개여도, 이름이 100자여도 옆으로 밀리지 않고 바로 가기가 화면 안에 있다', async () => {
+  test('A7 A13 30개여도, 이름이 100자여도 옆으로 밀리지 않고 바로 가기가 글을 가리지 않는다', async () => {
     for (const viewport of [PHONE, PC]) {
       await open(many.url, { viewport }, async (page) => {
         assert.equal(await page.locator('.scene').count(), 30);

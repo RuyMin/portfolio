@@ -21,7 +21,7 @@ test('GitHub에서 온 글의 코드는 글자로만 나온다', async () => {
   assert.equal(html.match(/<script/g)!.length, 1);
 });
 
-test('A10 프로젝트 파일이 틀리거나 가릴 이름이 있으면 멈추고, 앞에 만든 것은 남는다', async () => {
+test('A10 프로젝트 파일이 틀리거나 개인정보가 있으면 멈추고, 앞에 만든 것은 남는다', async () => {
   const dist = join(temp.dir, 'keep');
   const projects = join(temp.dir, 'projects');
   await build(WORDS, { dist });
@@ -31,7 +31,8 @@ test('A10 프로젝트 파일이 틀리거나 가릴 이름이 있으면 멈추�
   await writeFile(join(projects, 'broken', 'story.ts'), "export default { title: '제목만' };");
   await assert.rejects(build(WORDS, { dist, projects }), /projects\/broken\/story\.ts.*start/);
 
-  await assert.rejects(build(WORDS, { dist, saved: await savedFile(temp.dir, [repo('leak', { summary: '비밀회사' })]) }), /가리기로 한 이름/);
+  const phone = ['010', '1234', '5678'].join('-');
+  await assert.rejects(build(WORDS, { dist, saved: await savedFile(temp.dir, [repo('leak', { summary: phone })]) }), /전화번호/);
   assert.equal(await page(dist), good);
 });
 

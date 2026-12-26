@@ -24,24 +24,24 @@ test('A11 깨끗한 저장소는 통과한다', async () => {
   await repo.remove();
 });
 
-test('A11 위치가 든 사진을 막고, 지운 뒤에도 기록에서 찾는다', async () => {
+test('A11 위치가 든 사진과 안을 볼 수 없는 파일을 찾고, 지운 뒤에도 기록에서 찾는다', async () => {
   const repo = await tempRepo();
   await writeFile(join(repo.dir, 'me.jpg'), jpg(0xe1, 'Exif\0\0GPS'));
-  assert.deepEqual(repo.problems(), ['me.jpg: 사진 속 촬영 정보(위치 등)']);
+  await writeFile(join(repo.dir, 'scan.png'), Buffer.from([0x89, 0x50, 0]));
+  assert.deepEqual(repo.problems(), ['me.jpg: 사진 속 촬영 정보', 'scan.png: 안을 확인할 수 없는 파일']);
   repo.save();
   await rm(join(repo.dir, 'me.jpg'));
+  await rm(join(repo.dir, 'scan.png'));
   repo.save();
-  assert.deepEqual(repo.problems(), ['지난 기록의 me.jpg: 사진 속 촬영 정보(위치 등)']);
+  assert.deepEqual(repo.problems().sort(), ['지난 기록의 me.jpg: 사진 속 촬영 정보', '지난 기록의 scan.png: 안을 확인할 수 없는 파일']);
   await repo.remove();
 });
 
-test('A11 글로 읽을 수 없는 파일은 막지 않고 하나씩 보여준다', async () => {
+test('A11 옛 한글 방식의 글과 그림 속에 넣은 사진은 볼 수 없다고 말한다', async () => {
   const repo = await tempRepo();
-  await writeFile(join(repo.dir, 'art.svg'), `<image href="data:image/jpeg;base${64},/9j/">`);
   await writeFile(join(repo.dir, 'old.txt'), Buffer.from([0xba, 0xf1, 0xb9, 0xd0]));
-  await writeFile(join(repo.dir, 'scan.png'), Buffer.from([0x89, 0x50, 0]));
-  const { blocked, toSee } = inspect(repo.dir, WORDS);
-  assert.deepEqual([blocked, toSee], [[], ['art.svg', 'old.txt', 'scan.png'].map((file) => `${file}: 글로 읽을 수 없는 파일`)]);
+  await writeFile(join(repo.dir, 'art.svg'), `<image href="data:image/jpeg;base${64},/9j/">`);
+  assert.deepEqual(repo.problems(), ['art.svg: 안을 확인할 수 없는 파일', 'old.txt: 안을 확인할 수 없는 파일']);
   await repo.remove();
 });
 
@@ -54,17 +54,17 @@ test('A11 저장하려고 올려 둔 내용은 파일을 고친 뒤에도 본다
   await repo.remove();
 });
 
-test('A11 개인정보처럼 보이는 것은 어디에 있는지와 함께 한 번씩 보여준다', async () => {
+test('A11 헷갈리는 것은 어디에 있는지와 함께 한 번씩 보여준다', async () => {
   const repo = await tempRepo();
   await writeFile(join(repo.dir, 'note.md'), ['어느로', ' 123'].join(''));
   repo.save();
-  const { blocked, toSee } = inspect(repo.dir, WORDS);
-  assert.deepEqual([blocked, toSee.length], [[], 1]);
-  assert.match(toSee[0]!, /^note\.md: 주소/);
+  const { blocked, doubtful } = inspect(repo.dir, WORDS);
+  assert.deepEqual([blocked, doubtful.length], [[], 1]);
+  assert.match(doubtful[0]!, /^note\.md: 주소/);
   await repo.remove();
 });
 
-test('A11 지운 파일의 이름, 저장 설명, 표시와 가지의 이름도 본다', async () => {
+test('A11 지운 파일의 이름, 저장 설명, 표시와 가지의 이름, 숨기지 않은 메일도 본다', async () => {
   const cases: [string, (repo: Awaited<ReturnType<typeof tempRepo>>) => Promise<unknown> | unknown][] = [
     ['지운 파일의 이름', async ({ dir, save }) => {
       await writeFile(join(dir, '비밀회사.md'), '');
@@ -75,6 +75,7 @@ test('A11 지운 파일의 이름, 저장 설명, 표시와 가지의 이름도 
     ['저장 설명', ({ git }) => git('commit', '-q', '--allow-empty', '-m', '비밀회사 일')],
     ['표시의 설명', ({ git }) => git('tag', '-a', 'v1', '-m', 'SecretCorp')],
     ['가지의 이름', ({ git }) => git('branch', 'secretcorp')],
+    ['메일', ({ git }) => git('commit', '-q', '--allow-empty', '-m', 'x', `--author=x <${['me', 'example.com'].join('@')}>`)],
   ];
   await Promise.all(cases.map(async ([name, act]) => {
     const repo = await tempRepo();

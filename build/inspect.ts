@@ -2,25 +2,22 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isCleanJpg, isJpg } from './photo.ts';
-import { findPersonal, hasSecretWord } from './private.ts';
+import { findDoubtful, findPrivate } from './private.ts';
 
-type Look = { blocked?: string; /** 막지 않고 사람에게 보여줄 것 */ toSee: string[] };
+type Look = { /** 막을 것 */ blocked: string[]; /** 사람이 볼 것 */ doubtful: string[] };
 
-const UNREADABLE: Look = { toSee: ['글로 읽을 수 없는 파일'] };
+const UNREADABLE: Look = { blocked: ['안을 확인할 수 없는 파일'], doubtful: [] };
 const strictUtf8 = new TextDecoder('utf-8', { fatal: true });
 
-function lookAtText(text: string, words: string[]): Look {
-  return { blocked: hasSecretWord(text, words) ? '가리기로 한 이름' : undefined, toSee: findPersonal(text) };
-}
-
+/** 글이면 개인정보를, 사진이면 촬영 정보를 찾는다. 읽을 수 없는 것은 통과시키지 않는다. */
 function look(content: Buffer, words: string[]): Look {
-  if (isJpg(content)) return { blocked: isCleanJpg(content) ? undefined : '사진 속 촬영 정보(위치 등)', toSee: [] };
+  if (isJpg(content)) return { blocked: isCleanJpg(content) ? [] : ['사진 속 촬영 정보'], doubtful: [] };
   if (content.includes(0)) return UNREADABLE;
   try {
     const text = strictUtf8.decode(content);
-    const found = lookAtText(text, words);
     // 글 안에 다른 파일이 통째로 들어 있으면 그 안은 볼 수 없다.
-    return /;base[6]4,/i.test(text) ? { ...found, toSee: [...found.toSee, ...UNREADABLE.toSee] } : found;
+    if (/;base[6]4,/i.test(text)) return UNREADABLE;
+    return { blocked: findPrivate(text, words), doubtful: findDoubtful(text) };
   } catch {
     return UNREADABLE;
   }
@@ -42,14 +39,10 @@ export function inspect(root: string, words: string[]) {
   const git = (args: string[], input = '') => execFileSync('git', args, { cwd: root, input, maxBuffer: 1e9 });
   const list = (separator: string, ...args: string[]) => git(args).toString('utf8').split(separator).filter(Boolean);
   const blocked = new Set<string>();
-  const toSee = new Map<string, string>();
+  const doubtful = new Map<string, string>();
   const add = (where: string, found: Look) => {
-    if (found.blocked) blocked.add(`${where}: ${found.blocked}`);
-    // 같은 글이 여러 기록에 있어도 한 번만 보여준다.
-    for (const one of found.toSee) {
-      const key = one === UNREADABLE.toSee[0] ? where : one;
-      if (!toSee.has(key)) toSee.set(key, `${where}: ${one}`);
-    }
+    for (const kind of found.blocked) blocked.add(`${where}: ${kind}`);
+    for (const words of found.doubtful) if (!doubtful.has(words)) doubtful.set(words, `${where}: ${words}`);
   };
 
   const deleted = new Set(list('\0', 'ls-files', '-dz'));
@@ -71,6 +64,6 @@ export function inspect(root: string, words: string[]) {
     ...list('\0', 'log', '--all', '-m', '--name-only', '--format=', '-z'),
     ...list('\n', 'for-each-ref', '--format=%(refname)'),
   ].join('\n');
-  add('파일, 가지, 표시의 이름', lookAtText(names, words));
-  return { count: files.length, blocked: [...blocked], toSee: [...toSee.values()] };
+  add('파일, 가지, 표시의 이름', { blocked: findPrivate(names, words), doubtful: findDoubtful(names) });
+  return { count: files.length, blocked: [...blocked], doubtful: [...doubtful.values()] };
 }

@@ -100,14 +100,9 @@ function markCurrent() {
   };
 
   for (const link of links) link.addEventListener('click', () => choose(link.getAttribute('href') ?? ''));
-  let touched = false;
-  for (const act of ['wheel', 'touchmove', 'pointerdown', 'keydown']) {
-    addEventListener(act, () => {
-      arriving = false;
-      touched = true;
-    }, { passive: true });
+  for (const act of ['wheel', 'touchmove', 'pointerdown', 'keydown', 'scrollend']) {
+    addEventListener(act, () => (arriving = false), { passive: true });
   }
-  addEventListener('scrollend', () => (arriving = false));
   addEventListener('scroll', follow, { passive: true });
   addEventListener('resize', follow, { passive: true });
   // 누른 것이 아니라 "뒤로"나 "맨 위로"로 바뀐 주소
@@ -118,20 +113,6 @@ function markCurrent() {
   // 새로고침이나 "뒤로"는 보던 곳으로 돌아가므로 주소보다 화면을 믿는다.
   const [visit] = /** @type {PerformanceNavigationTiming[]} */ (performance.getEntriesByType('navigation'));
   choose(visit?.type === 'navigate' ? location.hash : '');
-  // 글꼴이 늦게 오면 글의 높이가 바뀌어 자리가 어긋난다. 글꼴이 오고 움직임이 멈춘 뒤 한 번 더 맞춘다.
-  const first = chosen;
-  const settle = () => {
-    if (first && !touched && document.readyState === 'complete' && document.fonts.status === 'loaded') {
-      first.scrollIntoView({ behavior: 'instant' });
-    }
-  };
-  addEventListener('load', async () => {
-    await document.fonts.ready;
-    settle();
-    // 그 뒤에 움직이는 것은 사용자다.
-    setTimeout(() => (touched = true), 1000);
-  });
-  addEventListener('scrollend', settle);
 }
 
 document.documentElement.classList.add('moving');

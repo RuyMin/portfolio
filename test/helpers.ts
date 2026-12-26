@@ -1,7 +1,6 @@
-import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ROOT } from '../build/paths.ts';
 import type { Repo } from '../build/github.ts';
 import type { NamedStory } from '../build/story.ts';
 
@@ -38,12 +37,4 @@ export async function savedFile(dir: string, repos: Repo[]) {
   const path = join(dir, 'github.json');
   await writeFile(path, JSON.stringify({ checked: '2026-12-26', repos }));
   return path;
-}
-
-/** 화면 시험에 쓰는 프로젝트 8개. 새 프로젝트를 더해도 시험은 그대로다. */
-export async function eightProjects(dir: string) {
-  const names = ['project-board', 'stock-signal', 'insurance', 'logistics-erp', 'spam-call', 'parts-design', 'car-rental', 'parts-warehouse'];
-  const projects = join(dir, 'projects');
-  await Promise.all(names.map((name) => cp(join(ROOT, 'projects', name), join(projects, name), { recursive: true })));
-  return projects;
 }
