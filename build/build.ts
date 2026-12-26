@@ -6,7 +6,7 @@ import { writeFont } from './font.ts';
 import { readSaved } from './github.ts';
 import { lostPage, mainPage } from './page.ts';
 import { DIST, OWNER, ROOT, SAVED } from './paths.ts';
-import { findPrivate } from './private.ts';
+import { hasSecretWord } from './private.ts';
 import { toScenes } from './scenes.ts';
 import { loadStories } from './story.ts';
 
@@ -29,8 +29,7 @@ export async function build(words: string[], places: Places = {}) {
   const scenes = toScenes(stories, saved.repos, shapes, OWNER);
   const pages = { 'index.html': mainPage(profile, face.view, hero, scenes), '404.html': lostPage(profile, lost) };
   const text = Object.values(pages).join('');
-  const secrets = findPrivate(`${text}\n${JSON.stringify(scenes)}`, words);
-  if (secrets.length) throw new Error(`화면에 공개하면 안 되는 것이 있습니다: ${secrets.join(', ')}`);
+  if (hasSecretWord(`${text}\n${JSON.stringify(scenes)}`, words)) throw new Error('화면에 가리기로 한 이름이 있습니다.');
 
   const next = `${dist}.next`;
   await rm(next, { recursive: true, force: true });
