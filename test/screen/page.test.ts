@@ -5,7 +5,7 @@ import { after, before, describe, test } from 'node:test';
 import { chromium, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
 import { build } from '../../build/build.ts';
 import { serve } from '../../build/serve.ts';
-import { eightProjects, repo, savedFile, tempFolder, WORDS } from '../helpers.ts';
+import { sevenProjects, repo, savedFile, tempFolder, WORDS } from '../helpers.ts';
 
 const PHONE = { width: 375, height: 812 };
 const PC = { width: 1280, height: 800 };
@@ -21,10 +21,10 @@ let many: { server: Server; url: string };
 before(async () => {
   temp = await tempFolder();
   const [one, some, two] = ['normal', 'few', 'many'].map((name) => join(temp.dir, name)) as [string, string, string];
-  const projects = await eightProjects(temp.dir);
+  const projects = await sevenProjects(temp.dir);
   await build(WORDS, { projects, dist: one, saved: await savedFile(temp.dir, []) });
-  await build(WORDS, { projects, dist: some, saved: await savedFile(temp.dir, ['a', 'b', 'c', 'd'].map((name) => repo(name))) });
-  const repos = [repo(LONG_NAME), ...Array.from({ length: 21 }, (_, i) => repo(`new-${i}`))];
+  await build(WORDS, { projects, dist: some, saved: await savedFile(temp.dir, ['a', 'b', 'c', 'd', 'e'].map((name) => repo(name))) });
+  const repos = [repo(LONG_NAME), ...Array.from({ length: 22 }, (_, i) => repo(`new-${i}`))];
   await build(WORDS, { projects, dist: two, saved: await savedFile(temp.dir, repos) });
   [normal, few, many, browser] = await Promise.all([serve(one), serve(some), serve(two), chromium.launch({ channel: 'msedge' })]);
 });

@@ -40,9 +40,9 @@ export async function savedFile(dir: string, repos: Repo[]) {
   return path;
 }
 
-/** 화면 시험에 쓰는 프로젝트 8개. 새 프로젝트를 더해도 시험은 그대로다. */
-export async function eightProjects(dir: string) {
-  const names = ['project-board', 'stock-signal', 'insurance', 'logistics-erp', 'spam-call', 'parts-design', 'car-rental', 'parts-warehouse'];
+/** 화면 시험에 쓰는 프로젝트 7개. 새 프로젝트를 더해도 시험은 그대로다. */
+export async function sevenProjects(dir: string) {
+  const names = ['project-board', 'insurance', 'logistics-erp', 'spam-call', 'parts-design', 'car-rental', 'parts-warehouse'];
   const projects = join(dir, 'projects');
   await Promise.all(names.map((name) => cp(join(ROOT, 'projects', name), join(projects, name), { recursive: true })));
   return projects;
