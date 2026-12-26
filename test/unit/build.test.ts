@@ -39,7 +39,7 @@ test('A10 프로젝트 파일이 틀리거나 개인정보가 있으면 멈추�
 test('A17 사진을 넣으면 사진이, 빼면 캐릭터가 나온다', async () => {
   const dist = join(temp.dir, 'photo');
   const profile = join(temp.dir, 'profile');
-  await cp(join(ROOT, 'profile'), profile, { recursive: true, filter: (path) => !path.endsWith('.jpg') });
+  await cp(join(ROOT, 'profile'), profile, { recursive: true, filter: (path) => !/photo\.jpe?g$/i.test(path) });
   await writeFile(join(profile, 'photo.JPG'), jpg());
   await build(WORDS, { dist, profile });
   assert.match(await page(dist), /class="face"><img src="\/portfolio\/photo\.jpg" alt="민순홍"/);
@@ -58,7 +58,7 @@ test('A11 소개에 가린 이름이 있으면 특수 글자가 있어도 만들
 
 test('A17 사진만 든 JPG만 받는다', () => {
   for (const ok of [jpg(), jpg(0xe0, 'JFIF\0'), jpg(0xe2, 'ICC_PROFILE\0')]) assert.doesNotThrow(() => checkPhoto(ok));
-  const notes = [jpg(0xe1, 'Exif\0\0'), jpg(0xe1, 'http://ns.adobe.com/xap/'), jpg(0xed, 'Photoshop 3.0\0'), jpg(0xe2, 'MPF\0'), jpg(0xfe, 'memo')];
+  const notes = [jpg(0xe1, 'Exif\0\0'), jpg(0xe1, 'http://ns.adobe.com/xap/'), jpg(0xed, 'Photoshop 3.0\0'), jpg(0xe2, 'MPF\0'), jpg(0xfe, 'memo'), jpg(0xf0, 'memo')];
   const hidden = Buffer.concat([jpg(), jpg()]);
   for (const bad of [...notes, hidden, jpg().subarray(0, 8)]) assert.throws(() => checkPhoto(bad), /촬영 정보/);
   assert.throws(() => checkPhoto(Buffer.concat([jpg(), Buffer.alloc(1_000_001)])), /1MB/);

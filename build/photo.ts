@@ -1,10 +1,11 @@
 const START = 0xd8;
 const END = 0xd9;
 const SCAN = 0xda;
-/** 사진을 보여주는 데 필요한 칸만 허락한다. 촬영 정보는 다른 칸에 들어 있다. */
+/** 사진의 점을 푸는 데 쓰는 칸: 크기와 압축 방법. */
+const isPicture = (marker: number) => (marker >= 0xc0 && marker <= 0xcf) || [SCAN, 0xdb, 0xdd].includes(marker);
+/** 그 밖에 허락하는 칸과 그 첫 글: 모양 표시, 색 정보. 촬영 정보는 다른 칸에 들어 있다. */
 const ALLOWED: Record<number, string> = { 0xe0: 'JFIF\0', 0xe2: 'ICC_PROFILE\0', 0xee: 'Adobe' };
 
-const isNote = (marker: number) => (marker >= 0xe0 && marker <= 0xef) || marker === 0xfe;
 /** 사진 점들 사이에 나오는 표시. 칸의 시작이 아니다. */
 const isInsideScan = (marker: number) => marker === 0 || (marker >= 0xd0 && marker <= 0xd7);
 
@@ -20,7 +21,7 @@ export function isCleanJpg(file: Buffer): boolean {
     if (marker === END) return at + 2 === file.length;
     const size = file.readUInt16BE(at + 2);
     const allowed = ALLOWED[marker];
-    if (isNote(marker) && !(allowed && file.toString('latin1', at + 4, at + 4 + allowed.length) === allowed)) return false;
+    if (!isPicture(marker) && !(allowed && file.toString('latin1', at + 4, at + 4 + allowed.length) === allowed)) return false;
     at += 2 + size;
     if (marker === SCAN) while (at < file.length && !(file[at] === 0xff && !isInsideScan(file[at + 1]!))) at++;
   }

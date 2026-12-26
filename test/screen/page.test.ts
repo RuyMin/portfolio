@@ -115,54 +115,79 @@ describe('화면', { concurrency: 4 }, () => {
     });
   });
 
-  test('A6 점을 누르면 그 프로젝트로 가고 그 점이 커진다', async () => {
-    await open(normal.url, {}, async (page) => {
-      for (const id of ['parts-warehouse', 'insurance']) {
-        await page.locator(`.jump [data-for="${id}"]`).click();
-        await page.locator(`.jump [data-for="${id}"][aria-current]`).waitFor();
-        await page.waitForFunction((target) => Math.abs(document.getElementById(target)!.getBoundingClientRect().top) < innerHeight / 2, id);
-        assert.equal(await page.locator('.jump [aria-current]').count(), 1);
-      }
+  describe('A6 바로 가기', { concurrency: 3 }, () => {
+    const sizes = [PHONE, PC, { width: 768, height: 1024 }, { width: 1920, height: 950 }, { width: 1920, height: 1080 }, { width: 1080, height: 1800 }];
+    const now = (page: Page) => page.locator('.jump [aria-current]').evaluateAll((links) => links.map((link) => (link as HTMLElement).dataset.for!));
+    const idsOf = (page: Page) => page.locator('.jump a').evaluateAll((links) => links.map((link) => (link as HTMLElement).dataset.for!));
+    const pause = (page: Page) => page.waitForTimeout(80);
+    /** 장면이 화면에 보이는 만큼 */
+    const shown = (page: Page, id: string) => page.evaluate((target) => {
+      const { top, bottom, height } = document.getElementById(target)!.getBoundingClientRect();
+      return (Math.min(bottom, innerHeight) - Math.max(top, 0)) / Math.min(height, innerHeight);
+    }, id);
+
+    for (const viewport of sizes) {
+      const size = `${viewport.width}x${viewport.height}`;
+      test(`${size}: 누른 점이 커지고, 조금 움직여도 그대로이고, 내리면 차례로 따라간다`, async () => {
+        await open(few.url, { viewport, reducedMotion: 'reduce' }, async (page) => {
+          const ids = await idsOf(page);
+          await page.mouse.move(viewport.width / 2, viewport.height / 2);
+          for (const id of ids) {
+            await page.locator(`.jump [data-for="${id}"]`).click();
+            await pause(page);
+            assert.deepEqual(await now(page), [id]);
+            await page.mouse.wheel(0, -20);
+            await pause(page);
+            if ((await shown(page, id)) >= 0.5) assert.deepEqual(await now(page), [id], `${id}에서 조금 움직임`);
+          }
+          await page.getByRole('link', { name: '맨 위로' }).click();
+          await pause(page);
+          assert.ok(['', ids[0]].includes((await now(page)).join()), '맨 위');
+
+          const seen = new Set<string>();
+          const steps = Math.ceil((await page.evaluate(() => document.body.scrollHeight)) / 100);
+          for (let i = 0; i < steps; i++) {
+            await page.mouse.wheel(0, 100);
+            await page.waitForTimeout(20);
+            for (const id of await now(page)) {
+              seen.add(id);
+              assert.ok((await shown(page, id)) >= 0.5, `${id}가 반도 안 보이는데 켜짐`);
+            }
+          }
+          assert.deepEqual([...seen], ids, '내리기');
+        });
+      });
+    }
+
+    test('주소로 바로 들어오거나, 뒤로 가거나, 다른 곳을 보다 새로고침해도 맞는 점이 커진다', async () => {
+      await open(`${normal.url}#car-rental`, { reducedMotion: 'reduce' }, async (page) => {
+        const isNow = async (id: string) => {
+          await page.locator(`.jump [data-for="${id}"][aria-current]`).waitFor();
+          await page.waitForTimeout(300);
+          assert.deepEqual(await now(page), [id]);
+        };
+        await isNow('car-rental');
+        await page.locator('.jump [data-for="insurance"]').click();
+        await isNow('insurance');
+        await page.goBack();
+        await isNow('car-rental');
+        await page.mouse.move(400, 400);
+        await page.mouse.wheel(0, await page.evaluate(() => document.getElementById('insurance')!.getBoundingClientRect().top));
+        await isNow('insurance');
+        for (let i = 0; i < 3; i++) {
+          await page.reload();
+          await isNow('insurance');
+        }
+      });
     });
   });
 
-  test('A6 새 프로젝트가 있어도, 화면이 커도 누른 점이 커지고 직접 내리면 따라간다', async () => {
-    const all = [PHONE, PC, { width: 768, height: 1024 }, { width: 1920, height: 950 }, { width: 1080, height: 1800 }];
-    await Promise.all(all.map((viewport) => open(few.url, { viewport, reducedMotion: 'reduce' }, async (page) => {
-      const size = `${viewport.width}x${viewport.height}`;
-      const now = () => page.locator('.jump [aria-current]').evaluateAll((links) => links.map((link) => (link as HTMLElement).dataset.for));
-      const ids = await page.locator('.jump a').evaluateAll((links) => links.map((link) => (link as HTMLElement).dataset.for!));
-      for (const id of ids) {
-        await page.locator(`.jump [data-for="${id}"]`).click();
-        await page.waitForTimeout(80);
-        assert.deepEqual(await now(), [id], size);
-      }
-      await page.getByRole('link', { name: '맨 위로' }).click();
-      await page.waitForTimeout(80);
-      assert.deepEqual(await now(), [], `${size} 맨 위`);
-
-      const seen = new Set<string | undefined>();
-      await page.mouse.move(viewport.width / 2, viewport.height / 2);
-      const steps = Math.ceil((await page.evaluate(() => document.body.scrollHeight)) / 200);
-      for (let i = 0; i < steps; i++) {
-        await page.mouse.wheel(0, 200);
-        await page.waitForTimeout(20);
-        (await now()).forEach((id) => seen.add(id));
-      }
-      assert.deepEqual([...seen], ids, `${size} 내리기`);
-    })));
-  });
-
-  test('A6 주소로 바로 들어오거나 뒤로 가도 맞는 점이 커진다', async () => {
-    await open(`${normal.url}#car-rental`, { reducedMotion: 'reduce' }, async (page) => {
-      const isNow = (id: string) => page.locator(`.jump [data-for="${id}"][aria-current]`).waitFor();
-      await isNow('car-rental');
-      await page.locator('.jump [data-for="insurance"]').click();
-      await isNow('insurance');
-      await page.goBack();
-      await isNow('car-rental');
-      await page.waitForTimeout(300);
-      await isNow('car-rental');
+  test('A7 휴대폰 막대에 가린 글도 조금 더 내리면 보인다', async () => {
+    await open(many.url, { viewport: PHONE, reducedMotion: 'reduce' }, async (page) => {
+      await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+      const last = (await page.getByRole('link', { name: '맨 위로' }).boundingBox())!;
+      const jump = (await page.locator('.jump').boundingBox())!;
+      assert.ok(last.y + last.height <= jump.y);
     });
   });
 

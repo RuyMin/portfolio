@@ -54,37 +54,65 @@ function moveOnce() {
 function markCurrent() {
   const links = /** @type {HTMLElement[]} */ ([...document.querySelectorAll('.jump a')]);
   const scenes = /** @type {HTMLElement[]} */ ([...document.querySelectorAll('.scene')]);
-  // 누른 곳은 사용자가 직접 움직이기 전까지 그대로 둔다. 짧은 장면은 화면 맨 위까지 못 올 수 있다.
-  let chosen = false;
+  const header = /** @type {HTMLElement | null} */ (document.querySelector('header'));
+  if (!header) return;
 
-  /** @param {HTMLElement | undefined} now */
+  /** @param {HTMLElement} now */
   const mark = (now) => {
     for (const link of links) {
-      if (now && [now.id, now.dataset.era].includes(link.dataset.for)) link.setAttribute('aria-current', 'true');
+      if ([now.id, now.dataset.era].includes(link.dataset.for)) link.setAttribute('aria-current', 'true');
       else link.removeAttribute('aria-current');
     }
   };
-  // 기준선은 맨 위에서 화면 위쪽, 맨 아래에서 화면 아래쪽에 있다. 그래서 모든 프로젝트가 한 번은 걸린다.
-  const follow = () => {
-    if (chosen) return;
-    const line = (innerHeight * scrollY) / Math.max(1, document.documentElement.scrollHeight - innerHeight);
-    mark(scrollY > 0 ? scenes.findLast((scene) => scene.getBoundingClientRect().top <= line) : undefined);
+  /** 장면이 화면에 보이는 만큼. 다 보이거나 화면을 가득 채우면 1. @param {HTMLElement} part */
+  const shownPart = (part) => {
+    const { top, bottom, height } = part.getBoundingClientRect();
+    return (Math.min(bottom, innerHeight) - Math.max(top, 0)) / Math.min(height, innerHeight);
   };
-  const release = () => (chosen = false);
+  /** 가장 온전히 보이는 곳. 같으면 위에서 볼 때는 위쪽, 끝에 가까울수록 아래쪽 것. */
+  const findNow = () => {
+    const eye = (innerHeight * scrollY) / Math.max(1, document.documentElement.scrollHeight - innerHeight);
+    const away = (/** @type {HTMLElement} */ part) => {
+      const { top, bottom } = part.getBoundingClientRect();
+      return Math.max(top - eye, eye - bottom, 0);
+    };
+    return [header, ...scenes].reduce((best, part) => {
+      const more = shownPart(part) - shownPart(best);
+      return more > 0.01 || (more > -0.01 && away(part) < away(best)) ? part : best;
+    });
+  };
 
-  /** 바로 가기를 눌렀거나 주소로 바로 들어온 곳 */
-  const choose = (hash = location.hash) => {
-    const scene = scenes.find(({ id }) => `#${encodeURIComponent(id)}` === hash);
-    chosen = scene !== undefined;
-    if (scene) mark(scene);
+  // 누른 곳은 반 넘게 보이는 동안 그대로 둔다.
+  /** @type {HTMLElement | undefined} */
+  let chosen;
+  let arriving = false;
+  const follow = () => {
+    if (chosen && (arriving || shownPart(chosen) >= 0.5)) return;
+    chosen = undefined;
+    mark(findNow());
+  };
+  const sceneOf = (/** @type {string} */ hash) => scenes.find(({ id }) => `#${encodeURIComponent(id)}` === hash);
+  const choose = (/** @type {string} */ hash) => {
+    chosen = sceneOf(hash);
+    arriving = chosen !== undefined;
+    if (chosen) mark(chosen);
     else follow();
   };
 
   for (const link of links) link.addEventListener('click', () => choose(link.getAttribute('href') ?? ''));
-  for (const act of ['wheel', 'touchmove', 'pointerdown', 'keydown', 'scrollend']) addEventListener(act, release, { passive: true });
+  for (const act of ['wheel', 'touchmove', 'pointerdown', 'keydown', 'scrollend']) {
+    addEventListener(act, () => (arriving = false), { passive: true });
+  }
   addEventListener('scroll', follow, { passive: true });
-  addEventListener('hashchange', () => choose());
-  choose();
+  addEventListener('resize', follow, { passive: true });
+  // 누른 것이 아니라 "뒤로"나 "맨 위로"로 바뀐 주소
+  addEventListener('hashchange', () => {
+    if (chosen !== sceneOf(location.hash)) choose('');
+  });
+
+  // 새로고침이나 "뒤로"는 보던 곳으로 돌아가므로 주소보다 화면을 믿는다.
+  const [visit] = /** @type {PerformanceNavigationTiming[]} */ (performance.getEntriesByType('navigation'));
+  choose(visit?.type === 'navigate' ? location.hash : '');
 }
 
 document.documentElement.classList.add('moving');

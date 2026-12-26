@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { findPrivate } from './private.ts';
+import { SUMMARY_MAX } from './story.ts';
 
 type Found = { name: string; summary: string; /** 마지막 작업일. 2026-12-26 */ pushed: string };
 export type Repo = Found & { /** 포트폴리오에 처음 나온 날 */ shown: string };
@@ -16,6 +17,11 @@ const DAY_MS = 86_400_000;
 const koreanDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' });
 export const koreanDay = (time: string | number) => koreanDate.format(new Date(time));
 
+function shorten(text: string) {
+  const letters = [...text];
+  return letters.length > SUMMARY_MAX ? `${letters.slice(0, SUMMARY_MAX - 1).join('')}…` : text;
+}
+
 /** GitHub의 답에서 쓸 것만 고른다. 모양이 이상한 항목은 건너뛴다. */
 export function pickRepos(answer: unknown[]): Found[] {
   return answer.flatMap((item) => {
@@ -23,7 +29,7 @@ export function pickRepos(answer: unknown[]): Found[] {
     const tagged = Array.isArray(topics) && topics.some((topic) => String(topic).toLowerCase() === TAG);
     if (!tagged || fork || hidden || typeof name !== 'string' || typeof pushedAt !== 'string') return [];
     if (!/^[\w.-]+$/.test(name) || Number.isNaN(Date.parse(pushedAt))) return [];
-    return [{ name, summary: typeof description === 'string' ? description.trim() : '', pushed: koreanDay(pushedAt) }];
+    return [{ name, summary: typeof description === 'string' ? shorten(description.trim()) : '', pushed: koreanDay(pushedAt) }];
   });
 }
 

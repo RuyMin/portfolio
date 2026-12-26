@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { ROOT } from '../../build/paths.ts';
 import { toScenes } from '../../build/scenes.ts';
-import { findMistakes, loadStories, SUMMARY_MAX } from '../../build/story.ts';
+import { findMistakes, loadStories } from '../../build/story.ts';
 import { repo, story } from '../helpers.ts';
 
 const SHAPES = ['<svg>1</svg>', '<svg>2</svg>'];
@@ -20,9 +20,16 @@ test('A1 시기별로, 시기 안에서는 최근 것부터 나온다', () => {
   assert.deepEqual(scenes.map(({ id }) => id), ['mine', 'long', 'short', 'first-job']);
 });
 
-test('A1 지금 있는 프로젝트가 모두 나온다', async () => {
+test('A1 지금 있는 프로젝트가 모두 순서대로 나온다', async () => {
   const stories = await loadStories(join(ROOT, 'projects'));
-  assert.equal(scenesOf(stories).length, stories.length);
+  const scenes = scenesOf(stories);
+  assert.ok(stories.length > 0 && scenes.length === stories.length);
+  const places = scenes.map(({ id }) => stories.find((one) => one.id === id)!);
+  for (const [i, now] of places.entries()) {
+    const next = places[i + 1];
+    if (next?.era === now.era) assert.ok((now.end ?? now.start) >= (next.end ?? next.start), `${now.id} 다음 ${next.id}`);
+  }
+  assert.deepEqual([...new Set(places.map(({ era }) => era))], ['lab', 'seoul', 'japan'].filter((era) => stories.some((one) => one.era === era)));
 });
 
 test('A8 오래전에 만든 것도 막 공개하면 맨 위에 오고, 더 새것이 나오면 내려간다', () => {
@@ -51,12 +58,6 @@ test('A9 직접 쓴 프로젝트와 겹치면 한 번만 나오고, 직접 쓴 �
 
 test('공개하지 않은 프로젝트에는 코드 링크가 없다', () => {
   assert.equal(scenesOf([story('secret')])[0]!.url, undefined);
-});
-
-test('긴 소개는 글자 가운데를 끊지 않고 줄인다', () => {
-  const [scene] = scenesOf([], [repo('long', { summary: '🚗'.repeat(500) })]);
-  assert.equal([...scene!.summary].length, SUMMARY_MAX);
-  assert.match(scene!.summary, /^(🚗)+…$/u);
 });
 
 test('저절로 온 프로젝트가 몇 개든 이웃한 바탕색이 다르다', () => {

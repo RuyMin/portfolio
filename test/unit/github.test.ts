@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { fetchRepos, nextSaved, pickRepos } from '../../build/github.ts';
 import { refresh } from '../../build/refresh.ts';
+import { SUMMARY_MAX } from '../../build/story.ts';
 import { repo, savedFile, tempFolder, WORDS } from '../helpers.ts';
 
 const found = (name: string, summary = '소개', pushed = '2026-12-20') => ({ name, summary, pushed });
@@ -35,6 +36,12 @@ test('저장소가 100개를 넘으면 다음 쪽도 읽는다', async () => {
   const pages = [Array.from({ length: 100 }, (_, i) => answer(`r${i}`)), [answer('last')]];
   const get = (async (url: string) => Response.json(pages[Number(new URL(url).searchParams.get('page')) - 1])) as typeof fetch;
   assert.equal((await fetchRepos('RuyMin', get)).length, 101);
+});
+
+test('긴 소개는 글자 가운데를 끊지 않고 줄인다', () => {
+  const [long] = pickRepos([answer('long', { description: '🚗'.repeat(500) })]);
+  assert.equal([...long!.summary].length, SUMMARY_MAX);
+  assert.match(long!.summary, /^(🚗)+…$/u);
 });
 
 test('한국 날짜로 적는다', () => {

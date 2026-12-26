@@ -1,5 +1,5 @@
 import type { Repo } from './github.ts';
-import { COLORS, ERAS, SUMMARY_MAX, type Color, type Era, type NamedStory } from './story.ts';
+import { COLORS, ERAS, type Color, type Era, type NamedStory } from './story.ts';
 
 /** 화면에 나오는 프로젝트 하나. 직접 쓴 것과 GitHub에서 온 것이 같은 모양이다. */
 export type Scene = {
@@ -25,11 +25,6 @@ const repoUrl = (owner: string, name: string) => `https://github.com/${owner}/${
 function years(start: string, end = start) {
   const [from, to] = [start.slice(0, 4), end.slice(0, 4)];
   return from === to ? from : `${from} ~ ${to}`;
-}
-
-function shorten(text: string) {
-  const letters = [...text];
-  return letters.length > SUMMARY_MAX ? `${letters.slice(0, SUMMARY_MAX - 1).join('')}…` : text;
 }
 
 /** 이웃한 프로젝트의 바탕색이 겹치지 않게 빈 색을 채운다. */
@@ -69,7 +64,7 @@ export function toScenes(stories: NamedStory[], repos: Repo[], shapes: string[],
       id: `repo-${repo.name}`,
       era: 'lab',
       title: repo.name,
-      summary: shorten(repo.summary),
+      summary: repo.summary,
       art: shapes[i % shapes.length]!,
       more: [],
       // 예전에 만든 것도 처음 나온 날에는 맨 위에 온다.
