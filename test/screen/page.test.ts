@@ -5,7 +5,7 @@ import { after, before, describe, test } from 'node:test';
 import { chromium, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
 import { build } from '../../build/build.ts';
 import { serve } from '../../build/serve.ts';
-import { repo, savedFile, tempFolder } from '../helpers.ts';
+import { repo, savedFile, tempFolder, WORDS } from '../helpers.ts';
 
 const PHONE = { width: 375, height: 812 };
 const PC = { width: 1280, height: 800 };
@@ -14,20 +14,22 @@ const LONG_NAME = 'a'.repeat(100);
 let temp: Awaited<ReturnType<typeof tempFolder>>;
 let browser: Browser;
 let normal: { server: Server; url: string };
+let few: { server: Server; url: string };
 let many: { server: Server; url: string };
 
 // 브라우저를 따로 내려받지 않고 윈도우의 Edge를 쓴다.
 before(async () => {
   temp = await tempFolder();
-  const [one, two] = [join(temp.dir, 'normal'), join(temp.dir, 'many')];
-  await build({ dist: one, saved: await savedFile(temp.dir, []) });
+  const [one, some, two] = ['normal', 'few', 'many'].map((name) => join(temp.dir, name)) as [string, string, string];
+  await build(WORDS, { dist: one, saved: await savedFile(temp.dir, []) });
+  await build(WORDS, { dist: some, saved: await savedFile(temp.dir, ['a', 'b', 'c', 'd'].map((name) => repo(name))) });
   const repos = [repo(LONG_NAME), ...Array.from({ length: 21 }, (_, i) => repo(`new-${i}`))];
-  await build({ dist: two, saved: await savedFile(temp.dir, repos) });
-  [normal, many, browser] = await Promise.all([serve(one), serve(two), chromium.launch({ channel: 'msedge' })]);
+  await build(WORDS, { dist: two, saved: await savedFile(temp.dir, repos) });
+  [normal, few, many, browser] = await Promise.all([serve(one), serve(some), serve(two), chromium.launch({ channel: 'msedge' })]);
 });
 after(async () => {
   await browser?.close();
-  for (const { server } of [normal, many].filter(Boolean)) {
+  for (const { server } of [normal, few, many].filter(Boolean)) {
     server.close();
     server.closeAllConnections();
   }
@@ -121,6 +123,53 @@ describe('화면', { concurrency: 4 }, () => {
         await page.waitForFunction((target) => Math.abs(document.getElementById(target)!.getBoundingClientRect().top) < innerHeight / 2, id);
         assert.equal(await page.locator('.jump [aria-current]').count(), 1);
       }
+    });
+  });
+
+  test('A6 새 프로젝트가 있어도, 화면이 커도 누른 점이 커지고 직접 내리면 따라간다', async () => {
+    const all = [PHONE, PC, { width: 768, height: 1024 }, { width: 1920, height: 950 }, { width: 1080, height: 1800 }];
+    await Promise.all(all.map((viewport) => open(few.url, { viewport, reducedMotion: 'reduce' }, async (page) => {
+      const size = `${viewport.width}x${viewport.height}`;
+      const now = () => page.locator('.jump [aria-current]').evaluateAll((links) => links.map((link) => (link as HTMLElement).dataset.for));
+      const ids = await page.locator('.jump a').evaluateAll((links) => links.map((link) => (link as HTMLElement).dataset.for!));
+      for (const id of ids) {
+        await page.locator(`.jump [data-for="${id}"]`).click();
+        await page.waitForTimeout(80);
+        assert.deepEqual(await now(), [id], size);
+      }
+      await page.getByRole('link', { name: '맨 위로' }).click();
+      await page.waitForTimeout(80);
+      assert.deepEqual(await now(), [], `${size} 맨 위`);
+
+      const seen = new Set<string | undefined>();
+      await page.mouse.move(viewport.width / 2, viewport.height / 2);
+      const steps = Math.ceil((await page.evaluate(() => document.body.scrollHeight)) / 200);
+      for (let i = 0; i < steps; i++) {
+        await page.mouse.wheel(0, 200);
+        await page.waitForTimeout(20);
+        (await now()).forEach((id) => seen.add(id));
+      }
+      assert.deepEqual([...seen], ids, `${size} 내리기`);
+    })));
+  });
+
+  test('A6 주소로 바로 들어오거나 뒤로 가도 맞는 점이 커진다', async () => {
+    await open(`${normal.url}#car-rental`, { reducedMotion: 'reduce' }, async (page) => {
+      const isNow = (id: string) => page.locator(`.jump [data-for="${id}"][aria-current]`).waitFor();
+      await isNow('car-rental');
+      await page.locator('.jump [data-for="insurance"]').click();
+      await isNow('insurance');
+      await page.goBack();
+      await isNow('car-rental');
+      await page.waitForTimeout(300);
+      await isNow('car-rental');
+    });
+  });
+
+  test('눕힌 휴대폰에서도 점 12개가 화면 안에 있다', async () => {
+    await open(few.url, { viewport: { width: 812, height: 375 } }, async (page) => {
+      const box = (await page.locator('.dots').boundingBox())!;
+      assert.ok(box.y >= 0 && box.y + box.height <= 375);
     });
   });
 

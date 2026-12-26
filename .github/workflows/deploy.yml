@@ -27,6 +27,7 @@ jobs:
       - run: node build/fetch.ts
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
       - name: 바뀌었으면 적어 두기
         run: |
           git diff --quiet -- saved && exit 0
@@ -53,6 +54,8 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
+        env:
+          PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist

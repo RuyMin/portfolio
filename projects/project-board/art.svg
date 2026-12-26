@@ -1,6 +1,6 @@
 <svg viewBox="0 0 480 360" aria-hidden="true">
 <path d="M60 40h250a130 130 0 0 1 0 280H60z" fill="#cfd9ff"/>
-<g class="pop wait-0">
+<g class="pop">
 <rect x="86" y="64" width="312" height="204" rx="18" fill="#4a4de6"/>
 <path d="M212 268h60v36h34v16H178v-16h34z" fill="#1c1b3a"/>
 </g>

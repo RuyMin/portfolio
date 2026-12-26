@@ -8,7 +8,7 @@ export const ERAS = {
   japan: { name: '일본', short: '일본' },
 } as const;
 export const COLORS = ['sky', 'yellow', 'pink', 'mint', 'coral', 'green'] as const;
-export const DEMOS = ['save', 'call'] as const;
+const DEMOS = ['save', 'call'] as const;
 
 export type Era = keyof typeof ERAS;
 export type Color = (typeof COLORS)[number];
@@ -30,7 +30,7 @@ export type Story = {
 };
 export type NamedStory = Story & { id: string; art: string };
 
-export const TITLE_MAX = 40;
+const TITLE_MAX = 40;
 export const SUMMARY_MAX = 120;
 const MORE_MAX = 4;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;

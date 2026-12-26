@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist.next/
 test-results/
 # 결정과 고민을 적은 문서. 공개하지 않는다.
 studio/

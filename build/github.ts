@@ -1,28 +1,33 @@
 import { readFile } from 'node:fs/promises';
+import { findPrivate } from './private.ts';
 
-export type Repo = { name: string; summary: string; /** 2026-12-26 */ pushed: string };
-export type Saved = { /** 마지막으로 적어 둔 날 */ checked: string; repos: Repo[] };
+type Found = { name: string; summary: string; /** 마지막 작업일. 2026-12-26 */ pushed: string };
+export type Repo = Found & { /** 포트폴리오에 처음 나온 날 */ shown: string };
+type Saved = { /** 마지막으로 적어 둔 날 */ checked: string; repos: Repo[] };
 
 /** 저장소에 이 표시(topic)를 붙이면 포트폴리오에 나온다. */
-export const TAG = 'portfolio';
+const TAG = 'portfolio';
 /** GitHub은 60일 동안 활동이 없으면 예약 실행을 끈다. 그 전에 한 번 저장한다. */
 const KEEP_ALIVE_DAYS = 45;
 const PAGE_SIZE = 100;
 const WAIT_MS = 10_000;
 const DAY_MS = 86_400_000;
 
+const koreanDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' });
+export const koreanDay = (time: string | number) => koreanDate.format(new Date(time));
+
 /** GitHub의 답에서 쓸 것만 고른다. 모양이 이상한 항목은 건너뛴다. */
-export function pickRepos(answer: unknown[]): Repo[] {
+export function pickRepos(answer: unknown[]): Found[] {
   return answer.flatMap((item) => {
     const { name, description, pushed_at: pushedAt, topics, fork, private: hidden } = (item ?? {}) as Record<string, unknown>;
-    const tagged = Array.isArray(topics) && topics.includes(TAG);
+    const tagged = Array.isArray(topics) && topics.some((topic) => String(topic).toLowerCase() === TAG);
     if (!tagged || fork || hidden || typeof name !== 'string' || typeof pushedAt !== 'string') return [];
     if (!/^[\w.-]+$/.test(name) || Number.isNaN(Date.parse(pushedAt))) return [];
-    return [{ name, summary: typeof description === 'string' ? description.trim() : '', pushed: pushedAt.slice(0, 10) }];
+    return [{ name, summary: typeof description === 'string' ? description.trim() : '', pushed: koreanDay(pushedAt) }];
   });
 }
 
-export async function fetchRepos(owner: string, get: typeof fetch = fetch): Promise<Repo[]> {
+export async function fetchRepos(owner: string, get: typeof fetch = fetch): Promise<Found[]> {
   const token = process.env.GITHUB_TOKEN;
   const all: unknown[] = [];
   for (let page = 1; ; page++) {
@@ -38,8 +43,13 @@ export async function fetchRepos(owner: string, get: typeof fetch = fetch): Prom
   }
 }
 
+/** 가릴 것이 든 저장소는 적지도 보여주지도 않는다. */
+export const withoutPrivate = (found: Found[], words: string[]) =>
+  found.filter(({ name, summary }) => !findPrivate(`${name}\n${summary}`, words).length);
+
 /** 새로 적어 둘 내용. 적을 필요가 없으면 undefined. */
-export function nextSaved(saved: Saved, repos: Repo[], today: string): Saved | undefined {
+export function nextSaved(saved: Saved, found: Found[], today: string): Saved | undefined {
+  const repos = found.map((repo) => ({ ...repo, shown: saved.repos.find(({ name }) => name === repo.name)?.shown ?? today }));
   const changed = JSON.stringify(saved.repos) !== JSON.stringify(repos);
   const old = Date.parse(today) - Date.parse(saved.checked) >= KEEP_ALIVE_DAYS * DAY_MS;
   return changed || old ? { checked: today, repos } : undefined;

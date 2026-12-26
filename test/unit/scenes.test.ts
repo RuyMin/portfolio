@@ -10,20 +10,29 @@ const SHAPES = ['<svg>1</svg>', '<svg>2</svg>'];
 const scenesOf = (stories: Parameters<typeof toScenes>[0], repos: Parameters<typeof toScenes>[1] = []) =>
   toScenes(stories, repos, SHAPES, 'RuyMin');
 
-test('A1 프로젝트 8개가 시기별로, 최근 것부터 나온다', async () => {
-  const scenes = scenesOf(await loadStories(join(ROOT, 'projects')));
-  assert.deepEqual(
-    scenes.map(({ era, id }) => `${era} ${id}`),
-    [
-      'lab project-board', 'lab stock-signal',
-      'seoul insurance', 'seoul logistics-erp', 'seoul spam-call',
-      'japan parts-design', 'japan car-rental', 'japan parts-warehouse',
-    ],
-  );
+test('A1 시기별로, 시기 안에서는 최근 것부터 나온다', () => {
+  const scenes = scenesOf([
+    story('first-job', { era: 'japan', start: '2016-07' }),
+    story('long', { era: 'seoul', start: '2020-01', end: '2026-10' }),
+    story('short', { era: 'seoul', start: '2022-01', end: '2023-01', color: 'pink' }),
+    story('mine', { start: '2025-01', color: 'pink' }),
+  ]);
+  assert.deepEqual(scenes.map(({ id }) => id), ['mine', 'long', 'short', 'first-job']);
 });
 
-test('A8 막 공개한 프로젝트는 맨 위에 온다', () => {
-  assert.equal(scenesOf([story('written', { start: '2026-12' })], [repo('fresh', { pushed: '2026-12-26' })])[0]!.title, 'fresh');
+test('A1 지금 있는 프로젝트가 모두 나온다', async () => {
+  const stories = await loadStories(join(ROOT, 'projects'));
+  assert.equal(scenesOf(stories).length, stories.length);
+});
+
+test('A8 오래전에 만든 것도 막 공개하면 맨 위에 오고, 더 새것이 나오면 내려간다', () => {
+  const written = story('written', { start: '2026-12' });
+  const old = repo('old', { pushed: '2024-03-01', shown: '2026-12-26' });
+  assert.deepEqual(scenesOf([written], [old]).map(({ title }) => title), ['old', 'written']);
+  assert.deepEqual(
+    scenesOf([written], [old, repo('newer', { pushed: '2025-01-01', shown: '2026-12-27' })]).map(({ title }) => title),
+    ['newer', 'old', 'written'],
+  );
 });
 
 test('A9 소개가 없으면 이름과 날짜만 있다', () => {

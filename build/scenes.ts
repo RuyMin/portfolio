@@ -32,10 +32,6 @@ function shorten(text: string) {
   return letters.length > SUMMARY_MAX ? `${letters.slice(0, SUMMARY_MAX - 1).join('')}…` : text;
 }
 
-/** 이름이 같으면 늘 같은 그림이 나온다. */
-const pickShape = (name: string, shapes: string[]) =>
-  shapes[[...name].reduce((sum, letter) => sum + letter.codePointAt(0)!, 0) % shapes.length]!;
-
 /** 이웃한 프로젝트의 바탕색이 겹치지 않게 빈 색을 채운다. */
 function paint(drafts: Draft[]): Scene[] {
   let turn = 0;
@@ -68,14 +64,16 @@ export function toScenes(stories: NamedStory[], repos: Repo[], shapes: string[],
   });
   const automatic: Draft[] = repos
     .filter((repo) => !stories.some((story) => isAbout(story, repo)))
-    .map((repo) => ({
+    .sort((a, b) => b.shown.localeCompare(a.shown) || b.pushed.localeCompare(a.pushed) || a.name.localeCompare(b.name))
+    .map((repo, i) => ({
       id: `repo-${repo.name}`,
       era: 'lab',
       title: repo.name,
       summary: shorten(repo.summary),
-      art: pickShape(repo.name, shapes),
+      art: shapes[i % shapes.length]!,
       more: [],
-      date: repo.pushed,
+      // 예전에 만든 것도 처음 나온 날에는 맨 위에 온다.
+      date: `${repo.shown} ${repo.pushed}`,
       when: `마지막 작업 ${repo.pushed.replaceAll('-', '.')}`,
       auto: true,
       url: repoUrl(owner, repo.name),

@@ -2,7 +2,7 @@
 <path d="M60 330V150L240 40l180 110v180z" fill="#0b9b6d"/>
 <path d="M104 330V176h272v154z" fill="#e3f6ee"/>
 <path d="M104 252h272" stroke="#1c1b3a" stroke-width="8"/>
-<g class="pop wait-0">
+<g class="pop">
 <rect x="124" y="196" width="52" height="48" rx="7" fill="#ffc42e"/>
 <path d="M142 208h16" stroke="#1c1b3a" stroke-width="6" stroke-linecap="round"/>
 </g>

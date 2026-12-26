@@ -1,6 +1,6 @@
 <svg viewBox="0 0 480 360" aria-hidden="true">
 <circle cx="240" cy="180" r="160" fill="#ffc42e"/>
-<g class="pop wait-0">
+<g class="pop">
 <rect x="150" y="30" width="180" height="300" rx="28" fill="#1c1b3a"/>
 <rect x="164" y="48" width="152" height="264" rx="14" fill="#fff"/>
 </g>

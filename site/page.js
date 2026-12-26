@@ -52,20 +52,39 @@ function moveOnce() {
 }
 
 function markCurrent() {
-  const links = /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.jump a'));
-  const watcher = new IntersectionObserver(
-    (entries) => {
-      const now = /** @type {HTMLElement | undefined} */ (entries.findLast((entry) => entry.isIntersecting)?.target);
-      if (!now) return;
-      for (const link of links) {
-        if ([now.id, now.dataset.era].includes(link.dataset.for)) link.setAttribute('aria-current', 'true');
-        else link.removeAttribute('aria-current');
-      }
-    },
-    // 화면 한가운데 줄에 걸린 것이 지금 보는 프로젝트다.
-    { rootMargin: '-50% 0px -49% 0px' },
-  );
-  for (const scene of document.querySelectorAll('.scene')) watcher.observe(scene);
+  const links = /** @type {HTMLElement[]} */ ([...document.querySelectorAll('.jump a')]);
+  const scenes = /** @type {HTMLElement[]} */ ([...document.querySelectorAll('.scene')]);
+  // 누른 곳은 사용자가 직접 움직이기 전까지 그대로 둔다. 짧은 장면은 화면 맨 위까지 못 올 수 있다.
+  let chosen = false;
+
+  /** @param {HTMLElement | undefined} now */
+  const mark = (now) => {
+    for (const link of links) {
+      if (now && [now.id, now.dataset.era].includes(link.dataset.for)) link.setAttribute('aria-current', 'true');
+      else link.removeAttribute('aria-current');
+    }
+  };
+  // 기준선은 맨 위에서 화면 위쪽, 맨 아래에서 화면 아래쪽에 있다. 그래서 모든 프로젝트가 한 번은 걸린다.
+  const follow = () => {
+    if (chosen) return;
+    const line = (innerHeight * scrollY) / Math.max(1, document.documentElement.scrollHeight - innerHeight);
+    mark(scrollY > 0 ? scenes.findLast((scene) => scene.getBoundingClientRect().top <= line) : undefined);
+  };
+  const release = () => (chosen = false);
+
+  /** 바로 가기를 눌렀거나 주소로 바로 들어온 곳 */
+  const choose = (hash = location.hash) => {
+    const scene = scenes.find(({ id }) => `#${encodeURIComponent(id)}` === hash);
+    chosen = scene !== undefined;
+    if (scene) mark(scene);
+    else follow();
+  };
+
+  for (const link of links) link.addEventListener('click', () => choose(link.getAttribute('href') ?? ''));
+  for (const act of ['wheel', 'touchmove', 'pointerdown', 'keydown', 'scrollend']) addEventListener(act, release, { passive: true });
+  addEventListener('scroll', follow, { passive: true });
+  addEventListener('hashchange', () => choose());
+  choose();
 }
 
 document.documentElement.classList.add('moving');
