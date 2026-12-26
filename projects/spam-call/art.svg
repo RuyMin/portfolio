@@ -1,0 +1,19 @@
+<svg viewBox="0 0 480 360" aria-hidden="true">
+<path d="M240 20a160 160 0 0 1 160 160v150H240a155 155 0 0 1 0-310z" fill="#ff5c3e"/>
+<g class="pop wait-1">
+<rect x="172" y="44" width="136" height="272" rx="26" fill="#1c1b3a"/>
+<rect x="186" y="64" width="108" height="224" rx="12" fill="#fff"/>
+</g>
+<g data-part="phone-button">
+<circle cx="240" cy="150" r="38" fill="#ffc42e"/>
+<path data-part="phone-stop" d="M224 150h32M240 134v32" stroke="#1c1b3a" stroke-width="9" stroke-linecap="round"/>
+<path data-part="phone-handset" d="M224 140q0 28 32 28" fill="none" stroke="#1c1b3a" stroke-width="11" stroke-linecap="round"/>
+</g>
+<g class="pop wait-4">
+<rect x="202" y="212" width="76" height="16" rx="8" fill="#cfd9ff"/>
+<rect x="214" y="238" width="52" height="16" rx="8" fill="#ffb9d4"/>
+</g>
+<g class="pop wait-6">
+<path d="M60 120q-20 34 0 68M88 134q-12 20 0 40" fill="none" stroke="#4a4de6" stroke-width="11" stroke-linecap="round"/>
+</g>
+</svg>

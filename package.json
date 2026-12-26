@@ -1,0 +1,21 @@
+{
+  "name": "portfolio",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "fetch": "node build/fetch.ts",
+    "build": "node build/main.ts",
+    "start": "node build/start.ts",
+    "check": "tsc",
+    "guard": "node build/guard.ts",
+    "test": "node --test \"test/unit/*.test.ts\"",
+    "test:screen": "node --test --test-timeout=40000 \"test/screen/*.test.ts\""
+  },
+  "devDependencies": {
+    "@fontsource-variable/noto-sans-kr": "6.0.0",
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.19.5",
+    "typescript": "7.1.2"
+  }
+}

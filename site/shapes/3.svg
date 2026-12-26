@@ -1,0 +1,11 @@
+<svg viewBox="0 0 480 360" aria-hidden="true">
+<g class="pop wait-0">
+<rect x="90" y="70" width="140" height="140" rx="26" fill="#4a4de6"/>
+</g>
+<g class="pop wait-2">
+<circle cx="320" cy="140" r="70" fill="#1c1b3a"/>
+</g>
+<g class="pop wait-4">
+<path d="M90 230h300v10a70 70 0 0 1-70 70H160a70 70 0 0 1-70-70z" fill="#0b9b6d"/>
+</g>
+</svg>

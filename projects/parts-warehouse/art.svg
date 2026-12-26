@@ -1,0 +1,33 @@
+<svg viewBox="0 0 480 360" aria-hidden="true">
+<path d="M60 330V150L240 40l180 110v180z" fill="#0b9b6d"/>
+<path d="M104 330V176h272v154z" fill="#e3f6ee"/>
+<path d="M104 252h272" stroke="#1c1b3a" stroke-width="8"/>
+<g class="pop wait-0">
+<rect x="124" y="196" width="52" height="48" rx="7" fill="#ffc42e"/>
+<path d="M142 208h16" stroke="#1c1b3a" stroke-width="6" stroke-linecap="round"/>
+</g>
+<g class="pop wait-1">
+<rect x="186" y="184" width="60" height="60" rx="7" fill="#ff5c3e"/>
+<path d="M208 196h16" stroke="#1c1b3a" stroke-width="6" stroke-linecap="round"/>
+</g>
+<g class="pop wait-2">
+<rect x="256" y="204" width="44" height="40" rx="7" fill="#ffb9d4"/>
+<path d="M270 216h16" stroke="#1c1b3a" stroke-width="6" stroke-linecap="round"/>
+</g>
+<g class="pop wait-3">
+<rect x="310" y="190" width="50" height="54" rx="7" fill="#4a4de6"/>
+<path d="M327 202h16" stroke="#1c1b3a" stroke-width="6" stroke-linecap="round"/>
+</g>
+<g class="pop wait-4">
+<rect x="130" y="274" width="64" height="56" rx="7" fill="#ffb9d4"/>
+<path d="M154 286h16" stroke="#1c1b3a" stroke-width="6" stroke-linecap="round"/>
+</g>
+<g class="pop wait-5">
+<rect x="206" y="282" width="48" height="48" rx="7" fill="#4a4de6"/>
+<path d="M222 294h16" stroke="#1c1b3a" stroke-width="6" stroke-linecap="round"/>
+</g>
+<g class="pop wait-6">
+<rect x="266" y="268" width="88" height="62" rx="7" fill="#ffc42e"/>
+<path d="M302 280h16" stroke="#1c1b3a" stroke-width="6" stroke-linecap="round"/>
+</g>
+</svg>

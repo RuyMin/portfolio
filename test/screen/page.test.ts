@@ -1,0 +1,203 @@
+import assert from 'node:assert/strict';
+import type { Server } from 'node:http';
+import { join } from 'node:path';
+import { after, before, describe, test } from 'node:test';
+import { chromium, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
+import { build } from '../../build/build.ts';
+import { serve } from '../../build/serve.ts';
+import { repo, savedFile, tempFolder } from '../helpers.ts';
+
+const PHONE = { width: 375, height: 812 };
+const PC = { width: 1280, height: 800 };
+const LONG_NAME = 'a'.repeat(100);
+
+let temp: Awaited<ReturnType<typeof tempFolder>>;
+let browser: Browser;
+let normal: { server: Server; url: string };
+let many: { server: Server; url: string };
+
+// 브라우저를 따로 내려받지 않고 윈도우의 Edge를 쓴다.
+before(async () => {
+  temp = await tempFolder();
+  const [one, two] = [join(temp.dir, 'normal'), join(temp.dir, 'many')];
+  await build({ dist: one, saved: await savedFile(temp.dir, []) });
+  const repos = [repo(LONG_NAME), ...Array.from({ length: 21 }, (_, i) => repo(`new-${i}`))];
+  await build({ dist: two, saved: await savedFile(temp.dir, repos) });
+  [normal, many, browser] = await Promise.all([serve(one), serve(two), chromium.launch({ channel: 'msedge' })]);
+});
+after(async () => {
+  await browser?.close();
+  for (const { server } of [normal, many].filter(Boolean)) {
+    server.close();
+    server.closeAllConnections();
+  }
+  await temp.remove();
+});
+
+async function open(url: string, options: BrowserContextOptions = {}, use: (page: Page) => Promise<void>) {
+  const context = await browser.newContext({ viewport: PC, ...options });
+  context.setDefaultTimeout(8000);
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(String(error)));
+  page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
+  await page.goto(url);
+  await use(page);
+  await context.close();
+  return errors;
+}
+const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const isMoving = (page: Page) => page.evaluate(() => document.getAnimations().length > 0);
+
+describe('화면', { concurrency: 4 }, () => {
+  test('A2 더 보기를 누르면 펼쳐지고 다시 누르면 접힌다', async () => {
+    await open(normal.url, {}, async (page) => {
+      const details = page.locator('#spam-call details');
+      await details.locator('summary').click();
+      assert.ok(await details.getByText('맡은 일').isVisible());
+      await details.locator('summary').click();
+      assert.ok(!(await details.getByText('맡은 일').isVisible()));
+    });
+    await open(many.url, {}, async (page) => assert.equal(await page.locator('.auto details').count(), 0));
+  });
+
+  test('A3 A4 누르는 그림은 끝까지 가고, 빠르게 두 번 눌러도 한 번만 한다', async () => {
+    const errors = await open(normal.url, {}, async (page) => {
+      for (const [id, last] of [['insurance', '바뀐 내용이 있어요'], ['spam-call', '스팸이에요']] as const) {
+        const scene = page.locator(`#${id}`);
+        await scene.evaluate((element) => {
+          const seen: string[] = [];
+          new MutationObserver(() => seen.push((element as HTMLElement).dataset.step!)).observe(element, { attributeFilter: ['data-step'] });
+          Object.assign(window, { seen });
+        });
+        await scene.locator('.button').dblclick();
+        await scene.locator('.says', { hasText: last }).waitFor();
+        const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+        assert.equal(new Set(seen).size, seen.length, `${id}: ${seen}`);
+      }
+    });
+    assert.deepEqual(errors, []);
+  });
+
+  test('A5 그림은 들어올 때 한 번만 움직인다', async () => {
+    await open(normal.url, {}, async (page) => {
+      const art = page.locator('#car-rental .art');
+      const moving = () => art.evaluate((element) => element.getAnimations({ subtree: true }).length > 0);
+      assert.ok(!(await art.evaluate((element) => element.classList.contains('seen'))));
+      await art.scrollIntoViewIfNeeded();
+      await page.waitForFunction(() => document.querySelector('#car-rental .seen'));
+      assert.ok(await moving());
+      while (await moving()) await page.waitForTimeout(100);
+      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      await page.waitForTimeout(300);
+      await art.evaluate((element) => element.scrollIntoView({ behavior: 'instant' }));
+      await page.waitForTimeout(200);
+      assert.ok(!(await moving()));
+    });
+  });
+
+  test('A5 움직임 줄이기를 켜면 움직이지 않고 모두 보인다', async () => {
+    await open(normal.url, { reducedMotion: 'reduce' }, async (page) => {
+      await page.locator('#car-rental').scrollIntoViewIfNeeded();
+      await page.locator('#spam-call .button').click();
+      assert.ok(!(await isMoving(page)));
+      assert.equal(await page.locator('.pop').evaluateAll((all) => all.filter((e) => getComputedStyle(e).opacity !== '1').length), 0);
+      await page.locator('#spam-call .says', { hasText: '스팸이에요' }).waitFor();
+    });
+  });
+
+  test('JavaScript가 꺼져도 글과 그림이 모두 보인다', async () => {
+    await open(normal.url, { javaScriptEnabled: false }, async (page) => {
+      assert.ok(await page.locator('#parts-warehouse h2').isVisible());
+      assert.equal(await page.locator('#parts-warehouse .pop').first().evaluate((e) => getComputedStyle(e).opacity), '1');
+    });
+  });
+
+  test('A6 점을 누르면 그 프로젝트로 가고 그 점이 커진다', async () => {
+    await open(normal.url, {}, async (page) => {
+      for (const id of ['parts-warehouse', 'insurance']) {
+        await page.locator(`.jump [data-for="${id}"]`).click();
+        await page.locator(`.jump [data-for="${id}"][aria-current]`).waitFor();
+        await page.waitForFunction((target) => Math.abs(document.getElementById(target)!.getBoundingClientRect().top) < innerHeight / 2, id);
+        assert.equal(await page.locator('.jump [aria-current]').count(), 1);
+      }
+    });
+  });
+
+  test('A7 A13 30개여도, 이름이 100자여도 옆으로 밀리지 않고 바로 가기가 글을 가리지 않는다', async () => {
+    for (const viewport of [PHONE, PC]) {
+      await open(many.url, { viewport }, async (page) => {
+        assert.equal(await page.locator('.scene').count(), 30);
+        assert.equal(await sideways(page), 0);
+        await page.getByRole('link', { name: '일본' }).click();
+        await page.locator('.jump [data-for="japan"][aria-current]').waitFor();
+        const jump = (await page.locator('.jump').boundingBox())!;
+        assert.ok(jump.x >= 0 && jump.x + jump.width <= viewport.width);
+        if (viewport === PC) return;
+        // 휴대폰에서는 아래에 있어 글의 옆을 가리지 않는다.
+        assert.ok(jump.y > viewport.height - 80);
+      });
+      await open(normal.url, { viewport }, async (page) => {
+        assert.equal(await sideways(page), 0);
+        const words = await page.locator('.words').evaluateAll((all) => Math.max(...all.map((e) => e.getBoundingClientRect().right)));
+        if (viewport === PHONE) assert.ok(words <= (await page.locator('.jump').boundingBox())!.x);
+      });
+    }
+  });
+
+  test('A12 없는 주소는 깊어도 안내가 나오고 처음으로 갈 수 있다', async () => {
+    await open(`${normal.url}projects/old/page`, {}, async (page) => {
+      assert.ok(await page.getByText('여기에는 아무것도 없어요').isVisible());
+      await page.getByRole('link', { name: '처음으로' }).click();
+      assert.equal(page.url(), normal.url);
+    });
+  });
+
+  test('A13 키보드만으로 바로 가기부터 끝까지 모두 누를 수 있다', async () => {
+    await open(normal.url, { reducedMotion: 'reduce' }, async (page) => {
+      const targets = await page.locator('a, button, summary').count();
+      const visited: string[] = [];
+      for (let i = 0; i < targets; i++) {
+        await page.keyboard.press('Tab');
+        visited.push(await page.evaluate(() => {
+          const now = document.activeElement!;
+          const line = getComputedStyle(now).outlineStyle;
+          return `${[...document.querySelectorAll('a, button, summary')].indexOf(now)} ${line}`;
+        }));
+      }
+      assert.deepEqual(visited, Array.from({ length: targets }, (_, i) => `${i} solid`));
+
+      await page.locator('#insurance summary').focus();
+      await page.keyboard.press('Enter');
+      assert.ok(await page.locator('#insurance dl').isVisible());
+      await page.locator('#insurance .button').focus();
+      await page.keyboard.press('Space');
+      await page.locator('#insurance .says', { hasText: '바뀐 내용' }).waitFor();
+    });
+  });
+
+  test('A14 느린 휴대폰 인터넷에서 3초 안에 첫 화면이 보인다', async (t) => {
+    const context = await browser.newContext({ viewport: PHONE });
+    const page = await context.newPage();
+    const session = await context.newCDPSession(page);
+    await session.send('Network.enable');
+    await session.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 200_000, uploadThroughput: 94_000 });
+    await page.goto(normal.url);
+    const shown = await page.evaluate(() => performance.getEntriesByName('first-contentful-paint')[0]!.startTime);
+    await page.evaluate(() => document.fonts.ready);
+    const all = await page.evaluate(() => performance.now());
+    t.diagnostic(`첫 화면 ${Math.round(shown)}ms, 글꼴까지 ${Math.round(all)}ms`);
+    assert.ok(shown < 3000);
+    await context.close();
+  });
+
+  test('우리 주소가 아닌 곳에는 아무것도 요청하지 않는다', async () => {
+    const context = await browser.newContext({ viewport: PC });
+    const page = await context.newPage();
+    const outside: string[] = [];
+    page.on('request', (request) => request.url().startsWith(normal.url) || outside.push(request.url()));
+    await page.goto(normal.url, { waitUntil: 'networkidle' });
+    assert.deepEqual(outside, []);
+    await context.close();
+  });
+});
