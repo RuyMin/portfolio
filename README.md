@@ -4,7 +4,7 @@
 
 ## 바꾸는 법
 - **새 프로젝트가 저절로 나오게 하기**: GitHub 저장소에 `portfolio`라는 topic을 붙인다. 다음 날 아침까지 "그 밖에 만든 것"에 나온다. 급하면 Actions에서 "포트폴리오 올리기"를 직접 실행한다.
-- **만든 것을 크게 소개하기**: `content/made.ts`에 적고 그림을 `content/images/`에 둔다. `repo`와 같은 이름의 저장소에 `portfolio` topic을 붙이면 코드 링크가 저절로 생긴다.
+- **만든 것을 크게 소개하기**: `content/made.ts`에 적고 그림을 `content/images/`에 둔다. `repo`와 같은 이름의 저장소를 공개하면 다음 날 아침까지 코드 링크가 저절로 생긴다.
 - **회사에서 한 일**: `content/career.ts`에 한 줄을 더한다.
 - **소개와 보유 기술**: `content/profile.ts`를 고친다.
 

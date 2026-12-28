@@ -1,7 +1,7 @@
 import type { Repo } from './github.ts';
 
 export type Made = {
-  /** GitHub 저장소 이름. 공개하고 portfolio 표시를 붙이면 코드 링크가 저절로 생긴다. */
+  /** GitHub 저장소 이름. 공개하면 코드 링크가 저절로 생긴다. */
   repo: string;
   title: string;
   summary: string;

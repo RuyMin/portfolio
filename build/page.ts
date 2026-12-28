@@ -41,28 +41,28 @@ const madeView = ({ repo, title, summary, screen, features, notes }: Made, open:
 <picture><source media="(max-width: 760px)" srcset="${image(screen.narrow)}"><img src="${image(screen.wide)}" alt="${screen.alt}"></picture>
 </div></div>
 <div class="inside features">${features.map(
-  (one) => html`<section><img src="${image(one.image)}" alt=""><h3>${one.title}</h3><p>${one.text}</p></section>`,
+  (one) => html`<section><img src="${image(one.image)}" alt="" loading="lazy"><h3>${one.title}</h3><p>${one.text}</p></section>`,
 )}</div>
 <dl class="inside notes">${notes.map(([name, text]) => html`<div><dt>${name}</dt><dd>${text}</dd></div>`)}</dl>
 </article>
 `;
 
-const rows = (title: string, items: { when: string; name: string | Html; text: string }[]) => html`<section class="part"><div class="inside">
+const rows = (title: string, items: { when: string; name: string | Html; text: string }[]) =>
+  items.length > 0 &&
+  html`<section class="part"><div class="inside">
 <h2>${title}</h2>
 <ul class="rows">${items.map(({ when, name, text }) => html`<li><span>${when}</span><h3>${name}</h3><p>${text}</p></li>`)}</ul>
 </div></section>
 `;
 
 export function mainPage(made: Made[], jobs: Job[], repos: Repo[]) {
-  const others = othersOf(made, repos);
   return layout(
     `${profile.name}, ${profile.job}`,
     profile.description,
     html`<header class="inside"><h1>${profile.name}</h1><p>${profile.job}</p>${outside(GITHUB, 'GitHub')}</header>
 <main>
 ${made.map((one) => madeView(one, isPublic(one, repos)))}
-${others.length > 0 &&
-    rows('그 밖에 만든 것', others.map(({ name, summary, pushed }) => ({ when: dots(pushed), name: outside(`${GITHUB}/${name}`, name), text: summary })))}
+${rows('그 밖에 만든 것', othersOf(made, repos).map(({ name, summary, pushed }) => ({ when: dots(pushed), name: outside(`${GITHUB}/${name}`, name), text: summary })))}
 <section class="part"><div class="inside">
 <h2>보유 기술</h2>
 <dl class="skills">${skills.map(([kind, names]) => html`<div><dt>${kind}</dt>${names.map((name) => html`<dd>${name}</dd>`)}</div>`)}</dl>

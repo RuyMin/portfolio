@@ -74,3 +74,9 @@ test('A10 A11 실패하면 적어 둔 것을 지키고, 가릴 것이 든 저장
   assert.ok(!said.includes('leak') && after.includes('"new"') && !after.includes('leak'));
   await temp.remove();
 });
+
+test('크게 소개한 것은 표시 없이 공개만 해도 찾고, 비공개는 찾지 않는다', () => {
+  const plain = (name: string, more = {}) => ({ name, description: '', pushed_at: '2026-12-20T00:00:00Z', topics: [], fork: false, private: false, ...more });
+  const names = (hidden: boolean) => pickRepos([plain('Sample', { private: hidden }), plain('other')], ['sample']).map(({ name }) => name);
+  assert.deepEqual([names(false), names(true)], [['Sample'], []]);
+});

@@ -1,4 +1,4 @@
-/** 그대로 넣어도 되는 HTML. html`` 과 raw() 만 만들 수 있다. */
+/** 그대로 넣어도 되는 HTML. html`` 만 만들 수 있다. */
 export class Html {
   readonly text: string;
   constructor(text: string) {
@@ -19,6 +19,3 @@ function render(value: Value): string {
 /** 끼워 넣는 글은 모두 안전한 글자로 바꾼다. */
 export const html = (parts: TemplateStringsArray, ...values: Value[]) =>
   new Html(parts.reduce((all, part, i) => all + render(values[i - 1]) + part));
-
-/** 우리가 만든 그림 파일에만 쓴다. */
-export const raw = (text: string) => new Html(text);

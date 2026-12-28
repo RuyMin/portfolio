@@ -63,8 +63,11 @@ describe('화면', { concurrency: 4 }, () => {
         assert.deepEqual(await page.locator('h2').allTextContents(), [...made.map(({ title }) => title), '보유 기술', '회사에서 한 일']);
         assert.equal(await page.locator('.skills dd').count(), skills.flatMap(([, names]) => names).length);
         assert.equal(await page.locator('.rows li').count(), career.length);
+        // 아래 그림은 가까이 가야 받는다.
+        for (const image of await page.locator('img').all()) await image.scrollIntoViewIfNeeded();
+        await page.waitForLoadState('networkidle');
         assert.equal(await page.evaluate(() => [...document.images].filter((image) => !image.naturalWidth).length), 0);
-        const shown = await page.locator('.hero img').evaluateAll((all) => all.map((image) => (image as HTMLImageElement).currentSrc.split('/').pop()));
+        const shown = await page.locator('.hero img').evaluateAll((all) => all.map((image) => (image as HTMLImageElement).currentSrc.split(/[/?]/).at(-2)));
         assert.deepEqual(shown, made.map(({ screen }) => (viewport === PHONE ? screen.narrow : screen.wide)));
         assert.ok(await page.evaluate(() => document.fonts.check('17px "Pretendard Variable"', '가')));
       });

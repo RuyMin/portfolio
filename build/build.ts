@@ -1,14 +1,25 @@
-import { copyFile, cp, mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { copyFile, cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { career } from '../content/career.ts';
 import { made } from '../content/made.ts';
 import { writeFont } from './font.ts';
 import { readSaved } from './github.ts';
 import { lostPage, mainPage } from './page.ts';
-import { DIST, ROOT, SAVED } from './paths.ts';
+import { BASE, DIST, ROOT, SAVED } from './paths.ts';
 import { hasSecretWord } from './private.ts';
 
 type Places = { made?: typeof made; career?: typeof career; images?: string; saved?: string; dist?: string };
+
+/** 파일 주소 뒤에 내용에서 뽑은 표시를 붙인다. 파일이 바뀌면 브라우저가 옛것을 쓰지 않고 새로 받는다. */
+async function stamp(page: string, dir: string) {
+  const files = new Set([...page.matchAll(new RegExp(`"${BASE}([^"]+\\.(?:css|png|svg))"`, 'g'))].map(([, file]) => file!));
+  for (const file of files) {
+    const mark = createHash('sha256').update(await readFile(join(dir, file))).digest('hex').slice(0, 8);
+    page = page.replaceAll(`"${BASE}${file}"`, `"${BASE}${file}?${mark}"`);
+  }
+  return page;
+}
 
 /** 옆 폴더에 다 만든 뒤 바꿔 놓는다. 중간에 틀리면 앞에 만든 것이 그대로 남는다. */
 export async function build(words: string[], places: Places = {}) {
@@ -25,11 +36,11 @@ export async function build(words: string[], places: Places = {}) {
   await mkdir(join(next, 'images'), { recursive: true });
   const images = new Set(works.flatMap(({ screen, features }) => [screen.wide, screen.narrow, ...features.map(({ image }) => image)]));
   await Promise.all([
-    ...Object.entries(pages).map(([file, page]) => writeFile(join(next, file), page)),
     ...[...images].map((file) => copyFile(join(places.images ?? join(ROOT, 'content', 'images'), file), join(next, 'images', file))),
     cp(join(ROOT, 'site'), next, { recursive: true }),
     writeFont(text, join(next, 'font')),
   ]);
+  await Promise.all(Object.entries(pages).map(async ([file, page]) => writeFile(join(next, file), await stamp(page, next))));
   await rm(dist, { recursive: true, force: true });
   await rename(next, dist);
 }

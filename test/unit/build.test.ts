@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { build as buildAny } from '../../build/build.ts';
@@ -65,6 +65,24 @@ test('크게 소개한 것이 공개되면 코드 링크로 바뀌고 두 번 �
 
 test('지금 적어 둔 실제 내용으로도 만들어진다', async () => {
   await buildAny(WORDS, { dist: join(temp.dir, 'real') });
+});
+
+test('내용이 비면 제목도 나오지 않는다', async () => {
+  const dist = join(temp.dir, 'empty');
+  await build({ dist, made: [], saved: await savedFile(temp.dir, []) });
+  assert.deepEqual((await page(dist)).match(/(?<=<h2>)[^<]+/g), ['보유 기술']);
+});
+
+test('그림이 바뀌면 그 주소만 달라져 옛것이 남지 않는다', async () => {
+  const dist = join(temp.dir, 'stamp');
+  const links = async () => (await page(dist)).match(/(?<=")\/portfolio\/[^"]+\.(?:css|png|svg)[^"]*/g)!;
+  await build({ dist });
+  const old = await links();
+  assert.ok(old.length > 5 && old.every((link) => /\?[0-9a-f]{8}$/.test(link)), String(old));
+  const changed = await sampleImages(join(temp.dir, 'changed'));
+  await writeFile(join(changed, 'part.png'), 'new');
+  await build({ dist, images: changed });
+  assert.deepEqual((await links()).filter((link) => !old.includes(link)).map((link) => link.split('?')[0]), ['/portfolio/images/part.png']);
 });
 
 test('쓰는 그림과 글꼴만, 글꼴의 사용 조건과 함께 싣는다', async () => {
