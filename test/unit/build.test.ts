@@ -1,65 +1,76 @@
 import assert from 'node:assert/strict';
-import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
-import { build } from '../../build/build.ts';
-import { checkPhoto } from '../../build/face.ts';
-import { ROOT } from '../../build/paths.ts';
-import { jpg, repo, savedFile, tempFolder, WORDS } from '../helpers.ts';
+import { build as buildAny } from '../../build/build.ts';
+import { repo, sample, sampleImages, savedFile, tempFolder, WORDS } from '../helpers.ts';
 
 let temp: Awaited<ReturnType<typeof tempFolder>>;
-before(async () => void (temp = await tempFolder()));
+let images: string;
+before(async () => {
+  temp = await tempFolder();
+  images = await sampleImages(temp.dir);
+});
 after(() => temp.remove());
 
 const page = (dist: string) => readFile(join(dist, 'index.html'), 'utf8');
+const build = (places: Parameters<typeof buildAny>[1]) => buildAny(WORDS, { made: [sample], career: [], images, ...places });
+const job = (title: string, start: string, end: string) => ({ title, start, end, summary: '' });
 
-test('GitHub에서 온 글의 코드는 글자로만 나온다', async () => {
+test('밖에서 온 글의 코드는 글자로만 나오고, 화면에는 코드가 하나도 없다', async () => {
   const dist = join(temp.dir, 'unsafe');
-  await build(WORDS, { dist, saved: await savedFile(temp.dir, [repo('bad', { summary: '<script>alert(1)</script>"\'' })]) });
+  await build({ dist, saved: await savedFile(temp.dir, [repo('bad', { summary: '<script>alert(1)</script>"\'' })]) });
   const html = await page(dist);
   assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;&quot;&#39;'));
-  assert.equal(html.match(/<script/g)!.length, 1);
+  assert.ok(!html.includes('<script'));
 });
 
-test('A10 프로젝트 파일이 틀리거나 가릴 이름이 있으면 멈추고, 앞에 만든 것은 남는다', async () => {
+test('가릴 이름, 틀린 연월, 없는 그림이 있으면 멈추고 앞에 만든 것은 남는다', async () => {
   const dist = join(temp.dir, 'keep');
-  const projects = join(temp.dir, 'projects');
-  await build(WORDS, { dist });
+  await build({ dist });
   const good = await page(dist);
 
-  await mkdir(join(projects, 'broken'), { recursive: true });
-  await writeFile(join(projects, 'broken', 'story.ts'), "export default { title: '제목만' };");
-  await assert.rejects(build(WORDS, { dist, projects }), /projects\/broken\/story\.ts.*start/);
-
-  await assert.rejects(build(WORDS, { dist, saved: await savedFile(temp.dir, [repo('leak', { summary: '비밀회사' })]) }), /가리기로 한 이름/);
+  await assert.rejects(build({ dist, career: [{ ...job('일', '2020-01', '2020-02'), summary: '비밀회사' }] }), /가리기로 한 이름/);
+  await assert.rejects(build({ dist, saved: await savedFile(temp.dir, [repo('leak', { summary: 'SecretCorp' })]) }), /가리기로 한 이름/);
+  await assert.rejects(build({ dist, career: [job('거꾸로', '2021-01', '2020-01'), job('없는 달', '2020-13', '2021-01')] }), /거꾸로, 없는 달/);
+  await assert.rejects(build({ dist, made: [{ ...sample, screen: { ...sample.screen, wide: 'none.png' } }] }), /none\.png/);
   assert.equal(await page(dist), good);
 });
 
-test('A17 사진을 넣으면 사진이, 빼면 캐릭터가 나온다', async () => {
-  const dist = join(temp.dir, 'photo');
-  const profile = join(temp.dir, 'profile');
-  await cp(join(ROOT, 'profile'), profile, { recursive: true, filter: (path) => !/photo\.jpe?g$/i.test(path) });
-  await writeFile(join(profile, 'photo.JPG'), jpg());
-  await build(WORDS, { dist, profile });
-  assert.match(await page(dist), /class="face"><img src="\/portfolio\/photo\.jpg" alt="민순홍"/);
-  assert.ok((await readdir(dist)).includes('photo.jpg'));
-
-  await rm(join(profile, 'photo.JPG'));
-  await build(WORDS, { dist, profile });
-  assert.match(await page(dist), /class="face"><svg/);
-  assert.ok(!(await readdir(dist)).includes('photo.jpg'));
+test('회사에서 한 일은 적은 차례와 상관없이 최근에 끝난 것부터 나온다', async () => {
+  const dist = join(temp.dir, 'order');
+  await build({ dist, career: [job('처음', '2016-07', '2016-10'), job('마지막', '2023-02', '2026-10'), job('가운데', '2020-01', '2021-01')] });
+  const html = await page(dist);
+  assert.deepEqual(html.match(/처음|가운데|마지막/g), ['마지막', '가운데', '처음']);
 });
 
-test('A11 소개에 가린 이름이 있으면 특수 글자가 있어도 만들기가 멈춘다', async () => {
-  const saved = await savedFile(temp.dir, [repo('leak', { summary: 'A&B의 일' })]);
-  await assert.rejects(build(['a&b'], { dist: join(temp.dir, 'leak'), saved }), /가리기로 한 이름/);
+test('새 GitHub 프로젝트는 막 공개한 것부터 저절로 나오고, 없으면 자리도 없다', async () => {
+  const dist = join(temp.dir, 'others');
+  await build({ dist, saved: await savedFile(temp.dir, []) });
+  assert.ok(!(await page(dist)).includes('그 밖에 만든 것'));
+  const repos = [repo('older', { shown: '2026-12-01' }), repo('newer', { shown: '2026-12-27', pushed: '2024-01-01', summary: '' })];
+  await build({ dist, saved: await savedFile(temp.dir, repos) });
+  assert.deepEqual((await page(dist)).match(/(?<=RuyMin\/)[a-z]+/g), ['newer', 'older']);
 });
 
-test('A17 사진만 든 JPG만 받는다', () => {
-  for (const ok of [jpg(), jpg(0xe0, 'JFIF\0'), jpg(0xe2, 'ICC_PROFILE\0')]) assert.doesNotThrow(() => checkPhoto(ok));
-  const notes = [jpg(0xe1, 'Exif\0\0'), jpg(0xe1, 'http://ns.adobe.com/xap/'), jpg(0xed, 'Photoshop 3.0\0'), jpg(0xe2, 'MPF\0'), jpg(0xfe, 'memo'), jpg(0xf0, 'memo')];
-  const hidden = Buffer.concat([jpg(), jpg()]);
-  for (const bad of [...notes, hidden, jpg().subarray(0, 8)]) assert.throws(() => checkPhoto(bad), /촬영 정보/);
-  assert.throws(() => checkPhoto(Buffer.concat([jpg(), Buffer.alloc(1_000_001)])), /1MB/);
-  for (const other of [Buffer.from('PNG?'), Buffer.alloc(0)]) assert.throws(() => checkPhoto(other), /JPG/);
+test('크게 소개한 것이 공개되면 코드 링크로 바뀌고 두 번 나오지 않는다', async () => {
+  const dist = join(temp.dir, 'open');
+  await build({ dist, saved: await savedFile(temp.dir, []) });
+  assert.ok((await page(dist)).includes('아직 공개하지 않았습니다'));
+  await build({ dist, saved: await savedFile(temp.dir, [repo('Sample')]) });
+  const html = await page(dist);
+  assert.ok(html.includes('href="https://github.com/RuyMin/sample"') && !html.includes('아직 공개하지 않았습니다'));
+  assert.ok(!html.includes('그 밖에 만든 것'));
+});
+
+test('지금 적어 둔 실제 내용으로도 만들어진다', async () => {
+  await buildAny(WORDS, { dist: join(temp.dir, 'real') });
+});
+
+test('쓰는 그림과 글꼴만, 글꼴의 사용 조건과 함께 싣는다', async () => {
+  const dist = join(temp.dir, 'files');
+  await build({ dist });
+  assert.deepEqual((await readdir(join(dist, 'images'))).sort(), ['narrow.png', 'part.png', 'wide.png']);
+  const fonts = await readdir(join(dist, 'font'));
+  assert.ok(fonts.includes('LICENSE.txt') && fonts.length > 3 && fonts.length < 60, String(fonts.length));
 });

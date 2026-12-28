@@ -7,12 +7,10 @@
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noUnusedLocals": true,
-    "allowJs": true,
-    "checkJs": true,
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true,
     "noEmit": true
   },
-  "include": ["build", "projects", "profile", "site", "test"]
+  "include": ["build", "content", "test"]
 }

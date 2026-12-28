@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { fetchRepos, nextSaved, pickRepos } from '../../build/github.ts';
+import { fetchRepos, nextSaved, pickRepos, SUMMARY_MAX } from '../../build/github.ts';
 import { refresh } from '../../build/refresh.ts';
-import { SUMMARY_MAX } from '../../build/story.ts';
 import { repo, savedFile, tempFolder, WORDS } from '../helpers.ts';
 
 const found = (name: string, summary = '소개', pushed = '2026-12-20') => ({ name, summary, pushed });

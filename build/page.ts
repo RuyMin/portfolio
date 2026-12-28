@@ -1,22 +1,16 @@
-import type { profile as Profile } from '../profile/profile.ts';
-import { html, raw, type Html } from './html.ts';
-import { BASE } from './paths.ts';
-import type { Scene } from './scenes.ts';
-import { ERAS, type Era } from './story.ts';
+import { profile, skills } from '../content/profile.ts';
+import { isPublic, othersOf, sortJobs, type Job, type Made } from './content.ts';
+import type { Repo } from './github.ts';
+import { html, type Html } from './html.ts';
+import { BASE, OWNER } from './paths.ts';
 
-/** 이보다 많으면 점 대신 시기 이름을 보여준다. */
-const DOTS_MAX = 12;
-const HILLS = [
-  'M0 20V8C14 0 30 0 48 9 68 19 86 17 100 9V20z',
-  'M0 20V6C22 20 48 22 70 10 84 3 94 3 100 7V20z',
-];
-const DEMO_BUTTONS = { save: '둘 다 저장해 보기', call: '전화 걸어 보기' };
-const DEMO_QUESTIONS = { save: '그때 푼 문제: 두 사람이 같은 계약을 동시에 고치면?', call: '' };
-// 우리 주소에서 온 파일만 쓴다. 다른 곳의 코드는 브라우저가 막는다.
-const POLICY =
-  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'";
+// 우리 주소에서 온 파일만 쓴다. 코드는 하나도 돌리지 않는다.
+const POLICY = "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'";
+const GITHUB = `https://github.com/${OWNER}`;
 
-type Person = typeof Profile;
+const image = (name: string) => `${BASE}images/${name}`;
+const dots = (day: string) => day.replaceAll('-', '.');
+const outside = (url: string, text: string) => html`<a href="${url}" target="_blank" rel="noreferrer">${text}</a>`;
 
 function layout(title: string, description: string, body: Html) {
   return html`<!doctype html>
@@ -30,7 +24,6 @@ function layout(title: string, description: string, body: Html) {
 <link rel="icon" href="${BASE}icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="${BASE}font/font.css">
 <link rel="stylesheet" href="${BASE}style.css">
-<script src="${BASE}page.js"></script>
 </head>
 <body>
 ${body}
@@ -39,82 +32,54 @@ ${body}
 `.text;
 }
 
-const hill = (index: number, color: string) =>
-  html`<svg class="hill ${color}" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"><path d="${HILLS[index % 2]}"/></svg>`;
-
-function jumpMenu(scenes: Scene[]) {
-  if (scenes.length <= DOTS_MAX) {
-    return html`<nav class="jump dots" aria-label="프로젝트 바로 가기">${scenes.map(
-      ({ id, title }) => html`<a href="#${encodeURIComponent(id)}" data-for="${id}" title="${title}" aria-label="${title}"></a>`,
-    )}</nav>`;
-  }
-  const eras = [...new Set(scenes.map(({ era }) => era))];
-  const first = (era: Era) => scenes.find((scene) => scene.era === era)!.id;
-  return html`<nav class="jump eras" aria-label="시기 바로 가기">${eras.map(
-    (era) => html`<a href="#${encodeURIComponent(first(era))}" data-for="${era}">${ERAS[era].short}</a>`,
-  )}</nav>`;
-}
-
-function nameTag({ name, job }: Person, face: Html) {
-  return html`<div class="name-tag"><div class="face">${face}</div><p><strong>${name}</strong><span>${job}</span></p></div>`;
-}
-
-function demo(kind: NonNullable<Scene['demo']>) {
-  const question = DEMO_QUESTIONS[kind];
-  return html`${question && html`<p class="question">${question}</p>`}
-<button type="button" class="button" data-demo="${kind}">${DEMO_BUTTONS[kind]}</button>
-<p class="says" aria-live="polite"></p>`;
-}
-
-const more = (rows: Scene['more']) =>
-  html`<details><summary>더 보기</summary><dl>${rows.map(([name, text]) => html`<dt>${name}</dt><dd>${text}</dd>`)}</dl></details>`;
-
-function sceneView(scene: Scene, index: number, next: string) {
-  return html`<section class="scene ${scene.color} ${scene.auto && 'auto'}" id="${scene.id}" data-era="${scene.era}">
-<div class="inside">
-<div class="words">
-<p class="when">${ERAS[scene.era].name}, ${scene.when}</p>
-<h2>${scene.title}</h2>
-${scene.summary && html`<p class="summary">${scene.summary}</p>`}
-${scene.demo && demo(scene.demo)}
-${scene.more.length > 0 && more(scene.more)}
-${scene.url && html`<a class="link" href="${scene.url}" target="_blank" rel="noreferrer">GitHub에서 코드 보기</a>`}
-</div>
-<div class="art">${raw(scene.art)}</div>
-</div>
-${hill(index, next)}
-</section>
+const madeView = ({ repo, title, summary, screen, features, notes }: Made, open: boolean) => html`<article>
+<div class="hero"><div class="inside">
+<div class="intro"><h2>${title}</h2><div>
+<p>${summary}</p>
+<p class="code">${open ? outside(`${GITHUB}/${repo}`, 'GitHub에서 코드 보기') : '코드는 아직 공개하지 않았습니다.'}</p>
+</div></div>
+<picture><source media="(max-width: 760px)" srcset="${image(screen.narrow)}"><img src="${image(screen.wide)}" alt="${screen.alt}"></picture>
+</div></div>
+<div class="inside features">${features.map(
+  (one) => html`<section><img src="${image(one.image)}" alt=""><h3>${one.title}</h3><p>${one.text}</p></section>`,
+)}</div>
+<dl class="inside notes">${notes.map(([name, text]) => html`<div><dt>${name}</dt><dd>${text}</dd></div>`)}</dl>
+</article>
 `;
-}
 
-export function mainPage(person: Person, face: Html, hero: string, scenes: Scene[]) {
+const rows = (title: string, items: { when: string; name: string | Html; text: string }[]) => html`<section class="part"><div class="inside">
+<h2>${title}</h2>
+<ul class="rows">${items.map(({ when, name, text }) => html`<li><span>${when}</span><h3>${name}</h3><p>${text}</p></li>`)}</ul>
+</div></section>
+`;
+
+export function mainPage(made: Made[], jobs: Job[], repos: Repo[]) {
+  const others = othersOf(made, repos);
   return layout(
-    `${person.name}, ${person.job}`,
-    person.description,
-    html`${jumpMenu(scenes)}
-<header id="top">
-<div class="inside">
-${nameTag(person, face)}
-<h1>${person.title.map((line, i) => html`${i > 0 && html`<br>`}${line}`)}</h1>
-<div class="art">${raw(hero)}</div>
-</div>
-${hill(1, scenes[0]?.color ?? 'white')}
-</header>
+    `${profile.name}, ${profile.job}`,
+    profile.description,
+    html`<header class="inside"><h1>${profile.name}</h1><p>${profile.job}</p>${outside(GITHUB, 'GitHub')}</header>
 <main>
-${scenes.map((scene, i) => sceneView(scene, i, scenes[i + 1]?.color ?? 'white'))}</main>
-<footer><h2>여기서 시작했어요</h2><p>끝까지 봐 주셔서 고마워요.</p><a class="link" href="#top">맨 위로</a></footer>`,
+${made.map((one) => madeView(one, isPublic(one, repos)))}
+${others.length > 0 &&
+    rows('그 밖에 만든 것', others.map(({ name, summary, pushed }) => ({ when: dots(pushed), name: outside(`${GITHUB}/${name}`, name), text: summary })))}
+<section class="part"><div class="inside">
+<h2>보유 기술</h2>
+<dl class="skills">${skills.map(([kind, names]) => html`<div><dt>${kind}</dt>${names.map((name) => html`<dd>${name}</dd>`)}</div>`)}</dl>
+</div></section>
+${rows('회사에서 한 일', sortJobs(jobs).map(({ start, end, title, summary }) => ({ when: `${dots(start)}~${dots(end)}`, name: title, text: summary })))}
+</main>`,
   );
 }
 
-export function lostPage(person: Person, art: string) {
+export function lostPage() {
   return layout(
-    `없는 페이지 - ${person.name}`,
+    `없는 페이지 - ${profile.name}`,
     '없는 페이지입니다.',
-    html`<main class="lost yellow">
-<div class="art">${raw(art)}</div>
-<h1>여기에는 아무것도 없어요</h1>
-<p>주소가 바뀌었거나 없는 페이지예요.</p>
-<a class="button" href="${BASE}">처음으로</a>
+    html`<main class="inside lost">
+<h1>없는 페이지입니다</h1>
+<p>주소가 바뀌었거나 잘못 적힌 주소입니다.</p>
+<p><a href="${BASE}">처음으로</a></p>
 </main>`,
   );
 }

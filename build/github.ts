@@ -1,6 +1,5 @@
 import { readFile } from 'node:fs/promises';
 import { hasSecretWord } from './private.ts';
-import { SUMMARY_MAX } from './story.ts';
 
 type Found = { name: string; summary: string; /** 마지막 작업일. 2026-12-26 */ pushed: string };
 export type Repo = Found & { /** 포트폴리오에 처음 나온 날 */ shown: string };
@@ -11,6 +10,7 @@ const TAG = 'portfolio';
 /** GitHub은 60일 동안 활동이 없으면 예약 실행을 끈다. 그 전에 한 번 저장한다. */
 const KEEP_ALIVE_DAYS = 45;
 const PAGE_SIZE = 100;
+export const SUMMARY_MAX = 120;
 const WAIT_MS = 10_000;
 const DAY_MS = 86_400_000;
 
